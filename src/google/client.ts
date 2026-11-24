@@ -10,14 +10,26 @@ export const GEMINI_TEXT_MODEL_IDS = [
   "gemini-4-hydrogen",
   "gemini-4-carbon",
   "gemini-3.8-flash",
+  "gemini-3.6-flash",
+  "gemini-3.5-flash-lite",
   "gemini-3.1-pro-preview",
+  "gemini-3.1-flash-lite",
   "gemini-3-flash-preview",
   "gemini-2.5-pro",
   "gemini-flash-latest",
   "gemini-flash-lite-latest",
 ] as const;
 
+export const GEMINI_CURRENT_IMAGE_MODEL_IDS = [
+  "gemini-nano-banana-2.1",
+  "gemini-3-pro-image",
+  "gemini-3.1-flash-lite-image",
+  "gemini-3.1-flash-image",
+] as const;
+
 export const GEMINI_IMAGE_MODEL_IDS = [
+  ...GEMINI_CURRENT_IMAGE_MODEL_IDS,
+  // Existing accounts can still serve the preview IDs after their public retirement.
   "gemini-3-pro-image-preview",
   "gemini-3.1-flash-image-preview",
 ] as const;

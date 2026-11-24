@@ -211,6 +211,9 @@ describe("estimateCallCostUsd", () => {
     ["deepseek-v4.1-flash-1017", 0.0009906000000000001],
     ["glm-5.3", 0.003926],
     ["kimi-k3", 0.01173],
+    ["glm-5.3-flash", 0.000438],
+    ["kimi-k3.1-pro", 0.00782],
+    ["minimax-m3.1-flash", 0.0004965],
   ] as const)("estimates current Fireworks %s costs", (modelId, expectedCost) => {
     expect(
       estimateCallCostUsd({
@@ -354,7 +357,8 @@ describe("estimateCallCostUsd", () => {
 
   it.each([
     "gpt-image-2",
-    "gpt-image-2",
+    "gpt-image-2.6-sunburst",
+    "gpt-image-2.6-flare",
   ])("prices %s reported input and output tokens without charging per-image estimates again", (modelId) => {
     expect(
       estimateCallCostUsd({
@@ -398,6 +402,21 @@ describe("estimateCallCostUsd", () => {
         imageSize: "1024x1024",
       }),
     ).toBeCloseTo(0.012 + (200 * 5 + 800 * 8) / 1_000_000, 12);
+  });
+
+  it.each([
+    "gpt-image-2.6-sunburst",
+    "gpt-image-2.6-flare",
+  ])("leaves the total unknown for %s if image output usage is missing", (modelId) => {
+    expect(
+      estimateCallCostUsd({
+        modelId,
+        tokens: { promptTokens: 1000, promptImageTokens: 800 },
+        responseImages: 1,
+        imageQuality: "low",
+        imageSize: "1024x1024",
+      }),
+    ).toBeNull();
   });
 
   it("prices a Gemini latest alias using the concrete model returned by the service", () => {

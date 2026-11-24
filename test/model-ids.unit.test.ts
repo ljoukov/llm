@@ -30,6 +30,7 @@ import {
   OPENAI_GPT_IMAGE_2_SEMANTIC_SIZE_RESOLUTIONS,
   OPENAI_GPT_IMAGE_2_SIZE_CONSTRAINTS,
   OPENAI_IMAGE_MODEL_IDS,
+  OPENAI_IMAGE_QUALITY_LEVELS,
   OPENAI_MODEL_IDS,
   validateOpenAiGptImage2Resolution,
   resolveOpenAiGptImage2Size,
@@ -43,30 +44,30 @@ import type {
 } from "../src/index.js";
 
 const _openAiImageRequestTypeCheck = {
-  model: "gpt-image-2",
+  model: "gpt-image-2.6-sunburst",
   stylePrompt: "style",
   imagePrompts: ["prompt"],
   imageResolution: "1440x960",
   imageSize: undefined,
-  imageQuality: "low",
+  imageQuality: "xhigh",
   numImages: 2,
 } satisfies LlmOpenAiGenerateImagesRequest;
 
 const _customOpenAiResolutionTypeCheck = "1440x960" satisfies LlmOpenAiImageResolution;
 
-// @ts-expect-error gpt-image-2 custom resolutions must be WIDTHxHEIGHT strings, not Gemini size names.
+// @ts-expect-error OpenAI custom resolutions require WIDTHxHEIGHT strings.
 const _invalidOpenAiResolutionNameTypeCheck = "2K" satisfies LlmOpenAiImageResolution;
 
 const _invalidOpenAiImageSizeTypeCheck = {
-  model: "gpt-image-2",
+  model: "gpt-image-2.6-flare",
   stylePrompt: "style",
   imagePrompts: ["prompt"],
-  // @ts-expect-error gpt-image-2 imageSize accepts semantic orientations, not Gemini size names.
+  // @ts-expect-error OpenAI imageSize accepts semantic orientations.
   imageSize: "2K",
 } satisfies LlmOpenAiGenerateImagesRequest;
 
 const _invalidGeminiResolutionTypeCheck = {
-  model: "gemini-3-pro-image-preview",
+  model: "gemini-3-pro-image",
   stylePrompt: "style",
   imagePrompts: ["prompt"],
   imageGradingPrompt: "grade",
@@ -131,20 +132,33 @@ describe("model id lists", () => {
     expect(OPENAI_SUBSCRIPTION_MODEL_IDS).toHaveLength(latestOpenAi.length);
     expect(OPENAI_MODEL_IDS).toEqual(expect.arrayContaining(latestOpenAi));
     expect(OPENAI_SUBSCRIPTION_MODEL_IDS).toEqual(expect.arrayContaining(latestOpenAi));
-    expect(FIREWORKS_MODEL_IDS).toEqual(["deepseek-v4.1-flash-1017", "glm-5.3", "kimi-k3"]);
+    expect(FIREWORKS_MODEL_IDS).toEqual([
+      "deepseek-v4.1-flash-1017",
+      "glm-5.3",
+      "kimi-k3",
+      "glm-5.3-flash",
+      "kimi-k3.1-pro",
+      "minimax-m3.1-flash",
+    ]);
     expect(ANTHROPIC_MODEL_IDS).toEqual([
       "claude-haiku-5-5",
       "claude-sonnet-5-5",
       "claude-opus-5-5",
       "claude-fable-5-1",
+      "claude-fable-5-2",
     ]);
-    expect(OPENAI_IMAGE_MODEL_IDS).toEqual(["gpt-image-2"]);
+    expect(OPENAI_IMAGE_MODEL_IDS).toEqual(["gpt-image-2.6-sunburst", "gpt-image-2.6-flare"]);
     expect(OPENAI_SUBSCRIPTION_IMAGE_MODEL_IDS).toEqual(["gpt-image-2"]);
     expect(GEMINI_TEXT_MODEL_IDS).toContain("gemini-3.1-pro-preview");
     expect(GEMINI_TEXT_MODEL_IDS).toContain("gemini-4-argon");
     expect(GEMINI_TEXT_MODEL_IDS).toContain("gemini-3.8-flash");
-    expect(GEMINI_IMAGE_MODEL_IDS).toContain("gemini-3-pro-image-preview");
-    expect(GEMINI_IMAGE_MODEL_IDS).toContain("gemini-3.1-flash-image-preview");
+    expect(GEMINI_TEXT_MODEL_IDS).toContain("gemini-3.6-flash");
+    expect(GEMINI_TEXT_MODEL_IDS).toContain("gemini-3.5-flash-lite");
+    expect(GEMINI_TEXT_MODEL_IDS).toContain("gemini-3.1-flash-lite");
+    expect(GEMINI_IMAGE_MODEL_IDS).toContain("gemini-nano-banana-2.1");
+    expect(GEMINI_IMAGE_MODEL_IDS).toContain("gemini-3-pro-image");
+    expect(GEMINI_IMAGE_MODEL_IDS).toContain("gemini-3.1-flash-lite-image");
+    expect(GEMINI_IMAGE_MODEL_IDS).toContain("gemini-3.1-flash-image");
   });
 
   it("recognizes the requested Gemini and Claude routes without allowing arbitrary ids", () => {
@@ -177,7 +191,7 @@ describe("model id lists", () => {
     expect(isLlmTextModelId("gemini-arbitrary")).toBe(false);
   });
 
-  it("exposes gpt-image-2 option constants from the official image docs", () => {
+  it("exposes OpenAI image option constants from the official image docs", () => {
     expect(OPENAI_GPT_IMAGE_2_POPULAR_RESOLUTIONS).toEqual([
       "1024x1024",
       "1536x1024",
@@ -210,6 +224,7 @@ describe("model id lists", () => {
       experimentalTotalPixelsThreshold: 3_686_400,
     });
     expect(OPENAI_GPT_IMAGE_2_QUALITY_LEVELS).toEqual(["low", "medium", "high", "auto"]);
+    expect(OPENAI_IMAGE_QUALITY_LEVELS).toEqual(["low", "medium", "high", "xhigh", "max", "auto"]);
     expect(OPENAI_GPT_IMAGE_2_OUTPUT_FORMATS).toEqual(["png", "jpeg", "webp"]);
     expect(OPENAI_GPT_IMAGE_2_BACKGROUNDS).toEqual(["opaque", "auto"]);
     expect(OPENAI_GPT_IMAGE_2_MODERATION_LEVELS).toEqual(["low", "auto"]);
@@ -313,7 +328,7 @@ describe("model id lists", () => {
     expect(isExperimentalChatGptModelId("experimental-chatgpt-private-model")).toBe(true);
     expect(isLlmTextModelId("experimental-chatgpt-private-model")).toBe(true);
     expect(OPENAI_SUBSCRIPTION_MODEL_IDS).not.toContain("experimental-chatgpt-private-model");
-    for (const model of ["gpt-image-2"]) {
+    for (const model of [...OPENAI_IMAGE_MODEL_IDS, ...OPENAI_SUBSCRIPTION_IMAGE_MODEL_IDS]) {
       expect(isLlmImageModelId(model)).toBe(true);
       expect(isLlmTextModelId(model)).toBe(false);
       expect(isLlmModelId(model)).toBe(true);

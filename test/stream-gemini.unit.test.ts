@@ -316,7 +316,7 @@ describe("streamText (Gemini)", () => {
     const { streamText } = await import("../src/llm.js");
 
     const call = streamText({
-      model: "gemini-3.1-flash-image-preview",
+      model: "gemini-nano-banana-2.1",
       input: "Generate an image",
       responseModalities: ["IMAGE", "TEXT"],
     });
@@ -327,7 +327,7 @@ describe("streamText (Gemini)", () => {
     const result = await call.result;
 
     expect(result.provider).toBe("google");
-    expect(geminiRequests[0]?.model).toBe("gemini-3.1-flash-image-preview");
+    expect(geminiRequests[0]?.model).toBe("gemini-nano-banana-2.1");
     expect(geminiRequests[0]?.config?.thinkingConfig).toBeUndefined();
   });
 

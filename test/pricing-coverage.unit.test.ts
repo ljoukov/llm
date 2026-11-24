@@ -139,10 +139,19 @@ describe("supported model pricing coverage", () => {
   it.each([
     ...OPENAI_IMAGE_MODEL_IDS,
     ...CHATGPT_IMAGE_MODEL_IDS,
-  ])("has image prices for every quality and size of %s", (modelId) => {
+  ])("has image token rates for %s", (modelId) => {
     const pricing = getOpenAiImagePricing(modelId);
-    expect(pricing).toBeDefined();
-    for (const prices of Object.values(pricing?.imagePrices ?? {})) {
+    expectPositiveRates([
+      pricing?.inputTextRate,
+      pricing?.inputImageRate,
+      pricing?.outputImageRate,
+    ]);
+  });
+
+  it.each(CHATGPT_IMAGE_MODEL_IDS)("has estimated output prices for %s", (modelId) => {
+    const imagePrices = getOpenAiImagePricing(modelId)?.fallback?.imagePrices;
+    expect(imagePrices).toBeDefined();
+    for (const prices of Object.values(imagePrices ?? {})) {
       expectPositiveRates(Object.values(prices));
     }
   });
@@ -158,9 +167,10 @@ describe("supported model pricing coverage", () => {
     ]);
   });
 
-  it.each(
-    LLM_IMAGE_MODEL_IDS,
-  )("estimates %s image output even when usage is omitted", (modelId) => {
+  it.each([
+    ...GEMINI_IMAGE_MODEL_IDS,
+    ...CHATGPT_IMAGE_MODEL_IDS,
+  ])("estimates %s image output even when usage is omitted", (modelId) => {
     const oneImage = estimateCallCostUsd({ modelId, tokens: undefined, responseImages: 1 });
     expectPositiveRates([oneImage]);
     expect(estimateCallCostUsd({ modelId, tokens: undefined, responseImages: 3 })).toBeCloseTo(

@@ -1,13 +1,19 @@
 import {
   isOpenAiModelId,
   isOpenAiImageModelId,
+  isOpenAiSubscriptionImageModelId,
   isOpenAiSubscriptionModelId,
   supportsOpenAiUltrafast,
   type OpenAiModelId,
   type OpenAiImageModelId,
+  type ChatGptImageModelId,
   type OpenAiSubscriptionModelId,
 } from "./openai/models.js";
-import { isAnthropicModelId, type AnthropicModelId } from "./anthropic/models.js";
+import {
+  isAnthropicModelId,
+  supportsAnthropicFast,
+  type AnthropicModelId,
+} from "./anthropic/models.js";
 import { isFireworksModelId, type FireworksModelId } from "./fireworks/models.js";
 import {
   isGeminiTextModelId,
@@ -39,7 +45,8 @@ export type KnownTextModelId =
   | FireworksModelId
   | GeminiTextModelId
   | XaiModelSelectionId;
-export type KnownImageModelId = OpenAiImageModelId | GeminiImageModelId;
+type KnownApiImageModelId = OpenAiImageModelId | GeminiImageModelId;
+export type KnownImageModelId = KnownApiImageModelId | ChatGptImageModelId;
 export type ModelSelectionId =
   | KnownTextModelId
   | OpenAiSubscriptionModelId
@@ -71,7 +78,7 @@ export type LlmTextModelRef =
   | SubscriptionRef<"xai", XaiModelSelectionId>;
 export type LlmImageModelRef = (
   | ApiRef<"openai", OpenAiImageModelId>
-  | SubscriptionRef<"openai", OpenAiImageModelId>
+  | SubscriptionRef<"openai", ChatGptImageModelId>
   | ApiRef<"google", GeminiImageModelId>
 ) & { readonly speed?: never };
 export type LlmModelRef = LlmTextModelRef | LlmImageModelRef;
@@ -120,7 +127,7 @@ export type LlmModelSelection =
   | QualifiedImageModelShorthand
   | {
       readonly provider?: undefined;
-      readonly model: KnownTextModelId | KnownImageModelId;
+      readonly model: KnownTextModelId | KnownApiImageModelId;
       readonly access?: "api";
       readonly speed?: LlmSpeed;
     };
@@ -189,7 +196,13 @@ export function getSupportedModelSpeeds(
   if (provider === "typesafe") return [];
   if (isDecisionModelId(model) && model !== "gpt-6-luna") return [];
   if (isRemovedServingAlias(model)) return [];
-  if (isOpenAiImageModelId(model) || isGeminiImageModelId(model)) return [];
+  if (
+    isOpenAiImageModelId(model) ||
+    isOpenAiSubscriptionImageModelId(model) ||
+    isGeminiImageModelId(model)
+  ) {
+    return [];
+  }
   if (provider === "openai") {
     const listed =
       selection.access === "subscription"
@@ -200,12 +213,13 @@ export function getSupportedModelSpeeds(
     return model.startsWith("experimental-chatgpt-") ? ["standard"] : ["standard", "fast"];
   }
   if (provider === "anthropic") {
-    return model === "claude-opus-5-5" ? ["standard", "fast"] : ["standard"];
+    return supportsAnthropicFast(model) ? ["standard", "fast"] : ["standard"];
   }
   if (provider === "vercel") {
     const openAiModel = model.startsWith("openai/") ? model.slice("openai/".length) : "";
     if (
       isOpenAiImageModelId(openAiModel) ||
+      isOpenAiSubscriptionImageModelId(openAiModel) ||
       (model.startsWith("google/") && isGeminiImageModelId(model.slice("google/".length)))
     ) {
       return [];
@@ -289,7 +303,7 @@ export function resolveModelRef(selection: ModelRefInput): ResolvedModelRef {
     case "openai":
       valid =
         access === "subscription"
-          ? isOpenAiSubscriptionModelId(model) || isOpenAiImageModelId(model)
+          ? isOpenAiSubscriptionModelId(model) || isOpenAiSubscriptionImageModelId(model)
           : isOpenAiModelId(model) || isOpenAiImageModelId(model);
       break;
     case "anthropic":

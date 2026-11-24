@@ -8,7 +8,7 @@ import {
 } from "./decisions/models.js";
 import { FIREWORKS_MODEL_IDS } from "./fireworks/models.js";
 import { getFireworksPricing } from "./fireworks/pricing.js";
-import { GEMINI_IMAGE_MODEL_IDS, GEMINI_TEXT_MODEL_IDS } from "./google/client.js";
+import { GEMINI_CURRENT_IMAGE_MODEL_IDS, GEMINI_TEXT_MODEL_IDS } from "./google/client.js";
 import { getGeminiProPricing } from "./google/pricing.js";
 import type { ModelReasoningOption } from "./model-reasoning.js";
 import {
@@ -257,7 +257,7 @@ async function listProviderModels(options: ListModelsOptions): Promise<readonly 
           pricingSource: "estimate" as const,
         };
       }),
-      ...GEMINI_IMAGE_MODEL_IDS.map((model) => ({
+      ...GEMINI_CURRENT_IMAGE_MODEL_IDS.map((model) => ({
         provider,
         access,
         model,

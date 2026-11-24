@@ -49,6 +49,7 @@ describe("Claude subscription text and JSON streams", () => {
     "claude-sonnet-5-5",
     "claude-opus-5-5",
     "claude-fable-5-1",
+    "claude-fable-5-2",
   ] as const)("routes %s through Claude Code with stream deltas and usage", async (model) => {
     const { streamText } = await import("../src/llm.js");
     const call = streamText({

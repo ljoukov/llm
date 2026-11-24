@@ -313,7 +313,7 @@ describe("runToolLoop custom tools", () => {
       modelTools: [
         {
           type: "image-generation",
-          model: "gpt-image-2",
+          model: "gpt-image-2.6-flare",
           imageResolution: "1024x1536",
           imageQuality: "medium",
           background: "opaque",
@@ -326,7 +326,7 @@ describe("runToolLoop custom tools", () => {
     expect(openAiRequests[0]?.tools).toEqual([
       {
         type: "image_generation",
-        model: "gpt-image-2",
+        model: "gpt-image-2.6-flare",
         size: "1024x1536",
         quality: "medium",
         background: "opaque",

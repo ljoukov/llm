@@ -5,7 +5,7 @@ import {
 } from "../fireworks/models.js";
 import { loadLocalEnv } from "../utils/env.js";
 
-/** Provider selection applies to the shared DeepSeek, GLM, and Kimi catalogue. */
+/** Provider selection applies to the shared short model IDs. */
 export type LlmOpenModelProvider = "vercel" | "fireworks";
 export const VERCEL_MODEL_IDS = [
   ...FIREWORKS_MODEL_IDS,
@@ -23,6 +23,9 @@ const VERCEL_CANONICAL_MODEL_IDS: Record<FireworksModelId, string> = {
   "deepseek-v4.1-flash-1017": "deepseek/deepseek-v4.1-flash-1017",
   "glm-5.3": "zai/glm-5.3",
   "kimi-k3": "moonshotai/kimi-k3",
+  "glm-5.3-flash": "zai/glm-5.3-flash",
+  "kimi-k3.1-pro": "moonshotai/kimi-k3.1-pro",
+  "minimax-m3.1-flash": "minimax/minimax-m3.1-flash",
 };
 
 export function isVercelModelId(value: string): value is VercelModelId {

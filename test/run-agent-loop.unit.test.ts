@@ -171,19 +171,14 @@ describe("runAgentLoop", () => {
     ]);
   });
 
-  it("maps imageGenerationTool to the hosted Responses tool for OpenAI models", async () => {
+  it("defaults imageGenerationTool to hosted Sunburst for OpenAI API models", async () => {
     runToolLoopMock.mockClear();
     const { runAgentLoop } = await import("../src/agent.js");
 
     await runAgentLoop({
       model: "gpt-6.2-sol",
       input: "Generate a portrait",
-      imageGenerationTool: {
-        model: "gpt-image-2",
-        imageSize: "portrait",
-        imageQuality: "high",
-        background: "opaque",
-      },
+      imageGenerationTool: true,
     });
 
     const call = runToolLoopMock.mock.calls[0]?.[0] as {
@@ -194,10 +189,7 @@ describe("runAgentLoop", () => {
     expect(call.modelTools).toEqual([
       {
         type: "image-generation",
-        model: "gpt-image-2",
-        imageSize: "portrait",
-        imageQuality: "high",
-        background: "opaque",
+        model: "gpt-image-2.6-sunburst",
       },
     ]);
   });
@@ -586,7 +578,7 @@ describe("runAgentLoop", () => {
         maxDepth: 2,
       },
       imageGenerationTool: {
-        model: "gpt-image-2",
+        model: "gpt-image-2.6-flare",
         imageSize: "square",
         imageQuality: "low",
       },
@@ -607,7 +599,7 @@ describe("runAgentLoop", () => {
       expect((call as { modelTools?: unknown[] }).modelTools).toEqual([
         {
           type: "image-generation",
-          model: "gpt-image-2",
+          model: "gpt-image-2.6-flare",
           imageSize: "square",
           imageQuality: "low",
         },

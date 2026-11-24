@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
+import type { TelemetryEvent } from "../src/telemetry.js";
 import { resetRuntimeSingletonsForTesting } from "../src/utils/runtimeSingleton.js";
 
 let openAiRequests: any[] = [];
@@ -446,7 +447,7 @@ describe("LLM telemetry", () => {
 
     geminiChunks = [
       {
-        modelVersion: "gemini-3-pro-image-preview",
+        modelVersion: "gemini-3.1-flash-lite-image",
         usageMetadata: {
           promptTokenCount: 8,
           candidatesTokenCount: 4,
@@ -476,7 +477,7 @@ describe("LLM telemetry", () => {
 
     const events: any[] = [];
     const images = await generateImages({
-      model: "gemini-3-pro-image-preview",
+      model: "gemini-3.1-flash-lite-image",
       stylePrompt: "Comic book panel",
       imagePrompts: ["A red fox running through snow"],
       imageGradingPrompt: "Check whether the image matches the prompt.",
@@ -491,6 +492,7 @@ describe("LLM telemetry", () => {
 
     expect(images).toHaveLength(1);
     expect(geminiRequests).toHaveLength(1);
+    expect(geminiRequests[0]?.config?.imageConfig?.imageSize).toBe("1K");
     expect(openAiRequests).toHaveLength(1);
     expect(events).toHaveLength(2);
     expect(events[0]).toMatchObject({
@@ -510,11 +512,12 @@ describe("LLM telemetry", () => {
     expect(events[1]?.usage?.totalTokens).toBeGreaterThan(0);
   });
 
-  it("calls the OpenAI Image API for gpt-image-2 generateImages", async () => {
+  it("calls the OpenAI Image API with GPT-Image-2.6 Sunburst and estimates reported token usage", async () => {
     const { generateImages } = await import("../src/llm.js");
+    const events: TelemetryEvent[] = [];
 
     const images = await generateImages({
-      model: "gpt-image-2",
+      model: "gpt-image-2.6-sunburst",
       stylePrompt: "Warm amber light, dark blue night, cinematic laboratory mood.",
       imagePrompts: ["A compact laboratory bench still life with glassware"],
       imageResolution: "2048x1152",
@@ -522,6 +525,7 @@ describe("LLM telemetry", () => {
       outputFormat: "png",
       background: "opaque",
       numImages: 1,
+      telemetry: { sink: { emit: (event) => void events.push(event) } },
     });
 
     expect(images).toHaveLength(1);
@@ -531,7 +535,7 @@ describe("LLM telemetry", () => {
     expect(openAiImageRequests[0]).toMatchObject({
       endpoint: "generate",
       request: {
-        model: "gpt-image-2",
+        model: "gpt-image-2.6-sunburst",
         n: 1,
         size: "2048x1152",
         quality: "low",
@@ -540,13 +544,16 @@ describe("LLM telemetry", () => {
       },
     });
     expect(openAiImageRequests[0]?.request?.prompt).toContain("Warm amber light");
+    const completed = events.find((event) => event.type === "llm.call.completed");
+    expect(completed?.model).toBe("gpt-image-2.6-sunburst");
+    expect(completed?.costUsd).toBeCloseTo((8 * 5 + 2 * 8 + 20 * 30) / 1_000_000, 12);
   });
 
   it("uses the OpenAI image edit endpoint when styleImages are provided", async () => {
     const { generateImages } = await import("../src/llm.js");
 
     const images = await generateImages({
-      model: "gpt-image-2",
+      model: "gpt-image-2.6-flare",
       stylePrompt: "Match the reference palette.",
       styleImages: [{ mimeType: "image/png", data: Buffer.from("reference-image") }],
       imagePrompts: ["A small test image"],
@@ -557,6 +564,7 @@ describe("LLM telemetry", () => {
     expect(images).toHaveLength(1);
     expect(openAiImageRequests).toHaveLength(1);
     expect(openAiImageRequests[0]?.endpoint).toBe("edit");
+    expect(openAiImageRequests[0]?.request?.model).toBe("gpt-image-2.6-flare");
     expect(openAiImageRequests[0]?.request?.image).toHaveLength(1);
     expect(openAiImageRequests[0]?.request?.prompt).toContain("attached reference image");
   });

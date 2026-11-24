@@ -6,10 +6,9 @@ export type FireworksPricing = {
   readonly outputRate: number;
 };
 
-// Standard direct serverless rates in USD per token, verified 2026-11-19.
-// https://fireworks.ai/models/deepseek-ai/deepseek-v4p1-flash-1017
-// https://fireworks.ai/models/fireworks/glm-5p3
-// https://fireworks.ai/models/fireworks/kimi-k3
+// Standard direct serverless rates in USD per token, verified 2026-11-24.
+// https://docs.fireworks.ai/serverless/pricing
+// https://fireworks.ai/models/fireworks/minimax-m3p1-flash
 const FIREWORKS_PRICING: Record<FireworksModelId, FireworksPricing> = {
   "deepseek-v4.1-flash-1017": {
     inputRate: 0.3 / 1_000_000,
@@ -25,6 +24,21 @@ const FIREWORKS_PRICING: Record<FireworksModelId, FireworksPricing> = {
     inputRate: 3 / 1_000_000,
     cachedRate: 0.3 / 1_000_000,
     outputRate: 15 / 1_000_000,
+  },
+  "glm-5.3-flash": {
+    inputRate: 0.15 / 1_000_000,
+    cachedRate: 0.03 / 1_000_000,
+    outputRate: 0.5 / 1_000_000,
+  },
+  "kimi-k3.1-pro": {
+    inputRate: 2 / 1_000_000,
+    cachedRate: 0.2 / 1_000_000,
+    outputRate: 10 / 1_000_000,
+  },
+  "minimax-m3.1-flash": {
+    inputRate: 0.15 / 1_000_000,
+    cachedRate: 0.015 / 1_000_000,
+    outputRate: 0.6 / 1_000_000,
   },
 };
 

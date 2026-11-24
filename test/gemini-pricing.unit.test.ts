@@ -118,7 +118,7 @@ describe("Gemini pricing coverage", () => {
     ["gemini-3.1-flash-lite", 0.25, 1.5, 0.025],
     ["models/gemini-3.1-flash-lite", 0.25, 1.5, 0.025],
     ["gemini-2.5-flash-lite", 0.1, 0.4, 0.01],
-    ["gemini-flash-lite-latest", 0.1, 0.4, 0.01],
+    ["gemini-flash-lite-latest", 0.3, 2.5, 0.03],
   ] as const)("prices the distinct text model %s", (modelId, input, output, cached) => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-11-19T00:00:00Z"));
@@ -143,6 +143,10 @@ describe("Gemini pricing coverage", () => {
     ["gemini-3.1-flash-image-preview", "1K", 1120, 60],
     ["gemini-3.1-flash-image-preview", "2K", 1680, 60],
     ["gemini-3.1-flash-image-preview", "4K", 2520, 60],
+    ["gemini-nano-banana-2.1", "1K", 1120, 30],
+    ["gemini-nano-banana-2.1", "2K", 1680, 30],
+    ["gemini-nano-banana-2.1", "4K", 3780, 30],
+    ["gemini-3.1-flash-lite-image", "1K", 1120, 30],
   ] as const)("prices %s %s image fallback from image tokens", (modelId, size, imageTokens, rate) => {
     const pricing = getGeminiImagePricing(modelId);
     const imageCost = (imageTokens * rate) / 1_000_000;
@@ -150,6 +154,24 @@ describe("Gemini pricing coverage", () => {
     expect(
       estimateCallCostUsd({ modelId, tokens: {}, responseImages: 1, imageSize: size }),
     ).toBeCloseTo(imageCost, 12);
+  });
+
+  it.each([
+    ["gemini-nano-banana-2.1", 1.5, 0.15, 7.5],
+    ["gemini-3.1-flash-lite-image", 0.25, 0.025, 1.5],
+  ] as const)("prices %s text input, cached input, thinking, and default 1K output", (modelId, input, cached, textOutput) => {
+    expect(
+      estimateCallCostUsd({
+        modelId,
+        tokens: {
+          promptTokens: 1_000_000,
+          cachedTokens: 200_000,
+          responseTokens: 100,
+          thinkingTokens: 50,
+        },
+        responseImages: 1,
+      }),
+    ).toBeCloseTo(0.8 * input + 0.2 * cached + (150 * textOutput) / 1_000_000 + 0.0336, 12);
   });
 
   it("charges Flash Image cached input at the discounted token rate", () => {

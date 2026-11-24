@@ -17,6 +17,7 @@ import type {
   AnthropicMessageParam,
   AnthropicUsage,
 } from "../anthropic/client.js";
+import { supportsAnthropicFast } from "../anthropic/models.js";
 import type { LlmSpeed } from "../model-selection.js";
 
 export type ClaudeToolContext = { callId: string; turn: number; toolIndex: number };
@@ -294,7 +295,7 @@ export async function runClaudeQueryImpl(request: ClaudeQueryRequest): Promise<C
   if (
     request.speed !== undefined &&
     request.speed !== "standard" &&
-    (request.speed !== "fast" || request.model !== "claude-opus-5-5")
+    (request.speed !== "fast" || !supportsAnthropicFast(request.model))
   ) {
     throw new ClaudeSubscriptionError(
       `Claude subscription speed ${request.speed} is not supported for ${request.model}.`,

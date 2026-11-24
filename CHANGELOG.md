@@ -1,5 +1,17 @@
 # Changelog
 
+## 17.0.0 — 2026-11-24
+
+- Replace `openai:api:gpt-image-2` with `openai:api:gpt-image-2.6-sunburst` and
+  `openai:api:gpt-image-2.6-flare`. Hosted image tools default to Sunburst. The 2.6 pricing
+  estimator uses reported image tokens. Codex subscription image requests use
+  `openai:subscription:gpt-image-2`. See the [README migration guide](./README.md#migrating-to-v17).
+- Add Gemini 3.6 Flash, 3.5 Flash-Lite, 3.1 Flash-Lite, and current Nano Banana endpoints. Update
+  pricing, default Flash-Lite Image to 1K, and omit retired preview image IDs from discovery.
+- Add Claude Fable 5.2 to the Anthropic API and Claude Code routes with Standard and Fast pricing.
+  Claude Code requires v2.1.321 or later.
+- Add GLM 5.3 Flash, Kimi K3.1 Pro, and MiniMax M3.1 Flash with Fireworks Standard serverless rates.
+
 ## 16.1.0 — 2026-11-19
 
 - Add Gemini 4 Neon, Hydrogen, and Carbon text models, with documented context limits and `xhigh`

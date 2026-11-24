@@ -434,6 +434,7 @@ describe("Claude subscription Agent SDK transport", () => {
   it.each([
     ["standard", "claude-sonnet-5-5", false],
     ["fast", "claude-opus-5-5", true],
+    ["fast", "claude-fable-5-2", true],
   ] as const)("sets %s speed only in the query's flag settings", async (speed, model, fastMode) => {
     const mocked = stubQuery();
     await runClaudeQueryImpl({ ...request, model, speed });
@@ -443,6 +444,7 @@ describe("Claude subscription Agent SDK transport", () => {
 
   it.each([
     ["fast", "claude-sonnet-5-5"],
+    ["fast", "claude-fable-5-1"],
     ["ultrafast", "claude-opus-5-5"],
   ] as const)("rejects unsupported %s speed for %s before starting or switching a model", async (speed, model) => {
     await expect(runClaudeQueryImpl({ ...request, model, speed })).rejects.toThrow(

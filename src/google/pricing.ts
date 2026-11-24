@@ -18,7 +18,7 @@ export type GeminiImagePricing = {
   readonly imagePrices: Record<string, number>;
 };
 
-// Standard paid Gemini Developer API and global Google Cloud pricing, verified November 19, 2026.
+// Standard paid Gemini Developer API and global Google Cloud pricing, verified November 24, 2026.
 // https://aistudio.google.com/docs/pricing
 // https://cloud.google.com/model-garden/pricing
 function flatTextPricing(input: number, output: number, cached: number): GeminiProPricing {
@@ -134,6 +134,26 @@ const GEMINI_3_1_FLASH_IMAGE_PRICING: GeminiImagePricing = {
   },
 };
 
+const GEMINI_NANO_BANANA_2_1_PRICING: GeminiImagePricing = {
+  inputRate: 1.5 / 1_000_000,
+  cachedRate: 0.15 / 1_000_000,
+  outputTextRate: 7.5 / 1_000_000,
+  outputImageRate: 30 / 1_000_000,
+  imagePrices: {
+    "1K": (1120 * 30) / 1_000_000,
+    "2K": (1680 * 30) / 1_000_000,
+    "4K": (3780 * 30) / 1_000_000,
+  },
+};
+
+const GEMINI_3_1_FLASH_LITE_IMAGE_PRICING: GeminiImagePricing = {
+  inputRate: 0.25 / 1_000_000,
+  cachedRate: 0.025 / 1_000_000,
+  outputTextRate: 1.5 / 1_000_000,
+  outputImageRate: 30 / 1_000_000,
+  imagePrices: { "1K": (1120 * 30) / 1_000_000 },
+};
+
 export function getGeminiProPricing(
   modelId: string,
   backend: GeminiBackend = "api",
@@ -173,16 +193,20 @@ export function getGeminiProPricing(
   if (nativeModelId === "gemini-3.1-flash-lite") {
     return GEMINI_3_1_FLASH_LITE_PRICING;
   }
-  // The last documented flash-latest target was 3.5 Flash. When available, the
-  // concrete modelVersion from the response takes precedence over this fallback.
-  if (modelId.includes("gemini-3.5-flash") || modelId.includes("gemini-flash-latest")) {
+  // As of November 24, 2026, the Developer API serves 3.8 Flash and 3.5 Flash-Lite
+  // for these aliases. Concrete response model metadata takes precedence.
+  if (nativeModelId === "gemini-flash-latest") {
+    return backend === "api" ? flashPricing : GEMINI_3_5_FLASH_PRICING;
+  }
+  if (nativeModelId === "gemini-flash-lite-latest") {
+    return backend === "api" ? GEMINI_3_5_FLASH_LITE_PRICING : GEMINI_2_5_FLASH_LITE_PRICING;
+  }
+  if (modelId.includes("gemini-3.5-flash")) {
     return backend === "api" && now >= GEMINI_3_5_FLASH_REDIRECT_AT
       ? flashPricing
       : GEMINI_3_5_FLASH_PRICING;
   }
-  if (modelId.includes("gemini-2.5-flash-lite") || modelId.includes("gemini-flash-lite-latest")) {
-    // Google's current docs do not identify the latest alias target. Retain the
-    // earlier 2.5 fallback; response modelVersion pricing takes precedence.
+  if (modelId.includes("gemini-2.5-flash-lite")) {
     return GEMINI_2_5_FLASH_LITE_PRICING;
   }
   if (modelId.includes("gemini-3-flash-preview")) {
@@ -195,18 +219,28 @@ export function getGeminiProPricing(
       ? GEMINI_3_5_FLASH_LITE_PRICING
       : GEMINI_2_5_FLASH_PRICING;
   }
-  if (modelId.includes("gemini-3-pro") || modelId.includes("gemini-3.1-pro")) {
+  if (
+    (modelId.includes("gemini-3-pro") || modelId.includes("gemini-3.1-pro")) &&
+    !modelId.includes("image")
+  ) {
     return GEMINI_3_PRO_PREVIEW_PRICING;
   }
   return undefined;
 }
 
 export function getGeminiImagePricing(modelId: string): GeminiImagePricing | undefined {
-  if (modelId.includes("gemini-3.1-flash-image")) {
-    return GEMINI_3_1_FLASH_IMAGE_PRICING;
+  switch (modelId.slice(modelId.lastIndexOf("/") + 1)) {
+    case "gemini-nano-banana-2.1":
+      return GEMINI_NANO_BANANA_2_1_PRICING;
+    case "gemini-3.1-flash-lite-image":
+      return GEMINI_3_1_FLASH_LITE_IMAGE_PRICING;
+    case "gemini-3.1-flash-image":
+    case "gemini-3.1-flash-image-preview":
+      return GEMINI_3_1_FLASH_IMAGE_PRICING;
+    case "gemini-3-pro-image":
+    case "gemini-3-pro-image-preview":
+      return GEMINI_3_PRO_IMAGE_PRICING;
+    default:
+      return undefined;
   }
-  if (modelId.includes("gemini-3-pro-image") || modelId.includes("image-preview")) {
-    return GEMINI_3_PRO_IMAGE_PRICING;
-  }
-  return undefined;
 }

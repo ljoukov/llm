@@ -152,9 +152,10 @@ export function estimateCallCostUsd({
     const responseTokens = resolveUsageNumber(tokens?.responseTokens);
     const responseImageTokens = resolveUsageNumber(tokens?.responseImageTokens);
     const thinkingTokens = resolveUsageNumber(tokens?.thinkingTokens);
-    const resolvedImageSize =
-      imageSize && imagePreviewPricing.imagePrices[imageSize] ? imageSize : "2K";
-    const imageRate = imagePreviewPricing.imagePrices[resolvedImageSize] ?? 0;
+    const imageRate =
+      (imageSize ? imagePreviewPricing.imagePrices[imageSize] : undefined) ??
+      imagePreviewPricing.imagePrices["1K"] ??
+      0;
     const tokensPerImage =
       imagePreviewPricing.outputImageRate > 0 ? imageRate / imagePreviewPricing.outputImageRate : 0;
     let responseTextForPricing = Math.max(0, responseTokens - responseImageTokens);
@@ -366,13 +367,13 @@ function estimateOpenAiImageCostUsd({
   responseImages: number;
   imageSize?: string;
   imageQuality?: string;
-}): number {
+}): number | null {
   const inputImages = resolveUsageNumber(tokens?.promptImageTokens);
   const inputText =
     tokens?.promptTextTokens !== undefined
       ? resolveUsageNumber(tokens.promptTextTokens)
       : Math.max(0, resolveUsageNumber(tokens?.promptTokens) - inputImages);
-  // Direct Images API requests do not receive the Responses API cache discount.
+  // Direct Images API usage does not report cache hits broken down by input modality.
   const inputCost = inputText * pricing.inputTextRate + inputImages * pricing.inputImageRate;
   const outputImageTokens =
     tokens?.responseImageTokens ??
@@ -385,12 +386,17 @@ function estimateOpenAiImageCostUsd({
   if (outputImageTokens !== undefined) {
     return inputCost + resolveUsageNumber(outputImageTokens) * pricing.outputImageRate;
   }
+  if (responseImages <= 0) return inputCost;
+  // Output token counts vary by renderer, size, and quality. The legacy
+  // per-image table is valid only for GPT Image 2.
+  const fallback = pricing.fallback;
+  if (!fallback) return null;
   const quality =
     imageQuality === "low" || imageQuality === "medium" || imageQuality === "high"
       ? imageQuality
-      : pricing.defaultQuality;
-  const resolution = resolveOpenAiImagePriceResolution(imageSize) ?? pricing.defaultResolution;
-  return inputCost + Math.max(0, responseImages) * pricing.imagePrices[quality][resolution];
+      : fallback.defaultQuality;
+  const resolution = resolveOpenAiImagePriceResolution(imageSize) ?? fallback.defaultResolution;
+  return inputCost + responseImages * fallback.imagePrices[quality][resolution];
 }
 
 function resolveOpenAiImagePriceResolution(

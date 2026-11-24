@@ -3,6 +3,7 @@ export const CLAUDE_MODEL_IDS = [
   "claude-sonnet-5-5",
   "claude-opus-5-5",
   "claude-fable-5-1",
+  "claude-fable-5-2",
 ] as const;
 
 export type ClaudeModelId = (typeof CLAUDE_MODEL_IDS)[number];

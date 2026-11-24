@@ -35,7 +35,12 @@ import { toResponseInputItems } from "openai/lib/responses/ResponseInputItems";
 import type { ResponseTextConfig } from "openai/resources/responses/responses";
 
 import { createAsyncQueue, type AsyncQueue } from "./utils/asyncQueue.js";
-import { estimateCallCostUsd, resolveCallCostUsd, type LlmUsageTokens } from "./utils/cost.js";
+import {
+  estimateCallCostUsd,
+  resolveCallCostUsd,
+  type LlmCallCostResolution,
+  type LlmUsageTokens,
+} from "./utils/cost.js";
 import type { CallSchedulerRunMetrics } from "./utils/scheduler.js";
 import {
   collectChatGptCodexResponse,
@@ -79,9 +84,14 @@ import {
   DEFAULT_OPENAI_REASONING_EFFORT,
 } from "./openai/calls.js";
 import {
+  DEFAULT_OPENAI_IMAGE_MODEL_ID,
+  DEFAULT_OPENAI_SUBSCRIPTION_IMAGE_MODEL_ID,
   OPENAI_IMAGE_MODEL_IDS,
+  OPENAI_IMAGE_QUALITY_LEVELS,
   OPENAI_MODEL_IDS,
+  OPENAI_SUBSCRIPTION_IMAGE_MODEL_IDS,
   OPENAI_SUBSCRIPTION_MODEL_IDS,
+  isOpenAiSubscriptionImageModelId,
   isOpenAiImageModelId,
   isChatGptModelId,
   isOpenAiModelId,
@@ -91,7 +101,9 @@ import {
   resolveOpenAiServiceTier,
   resolveOpenAiGptImage2Size,
   validateOpenAiGptImage2Resolution,
+  type ChatGptImageModelId,
   type OpenAiImageModelId,
+  type OpenAiImageQuality,
   type OpenAiGptImage2Background,
   type OpenAiGptImage2Moderation,
   type OpenAiGptImage2NumImages,
@@ -282,7 +294,7 @@ export type LlmOpenAiImageGenerationToolConfig = {
   readonly action?: "auto" | "generate" | "edit";
   readonly imageResolution?: OpenAiGptImage2Resolution;
   readonly imageSize?: OpenAiGptImage2Size;
-  readonly imageQuality?: OpenAiGptImage2Quality;
+  readonly imageQuality?: OpenAiImageQuality;
   readonly outputFormat?: OpenAiGptImage2OutputFormat;
   readonly outputCompression?: number;
   readonly background?: OpenAiGptImage2Background;
@@ -417,7 +429,10 @@ export const LLM_TEXT_MODEL_IDS = [
 ] as const;
 export type LlmTextModelId = LlmTextModelSelection["model"];
 
-export const LLM_IMAGE_MODEL_IDS = [...OPENAI_IMAGE_MODEL_IDS, ...GEMINI_IMAGE_MODEL_IDS] as const;
+export const LLM_IMAGE_MODEL_IDS = [
+  ...new Set([...OPENAI_IMAGE_MODEL_IDS, ...OPENAI_SUBSCRIPTION_IMAGE_MODEL_IDS]),
+  ...GEMINI_IMAGE_MODEL_IDS,
+] as const;
 export type LlmImageModelId = (typeof LLM_IMAGE_MODEL_IDS)[number];
 
 export const LLM_MODEL_IDS = [...LLM_TEXT_MODEL_IDS, ...LLM_IMAGE_MODEL_IDS] as const;
@@ -437,7 +452,11 @@ export function isLlmTextModelId(value: string): value is LlmTextModelId {
 }
 
 export function isLlmImageModelId(value: string): value is LlmImageModelId {
-  return isOpenAiImageModelId(value) || isGeminiImageModelId(value);
+  return (
+    isOpenAiImageModelId(value) ||
+    isOpenAiSubscriptionImageModelId(value) ||
+    isGeminiImageModelId(value)
+  );
 }
 
 export function isLlmModelId(value: string): value is LlmModelId {
@@ -604,7 +623,7 @@ export type LlmGptImage2NumImages = OpenAiGptImage2NumImages;
 
 export type LlmOpenAiImageResolution = LlmGptImage2Resolution;
 export type LlmOpenAiImageSize = LlmGptImage2Size;
-export type LlmOpenAiImageQuality = LlmGptImage2Quality;
+export type LlmOpenAiImageQuality = OpenAiImageQuality;
 export type LlmOpenAiImageOutputFormat = LlmGptImage2OutputFormat;
 export type LlmOpenAiImageBackground = LlmGptImage2Background;
 export type LlmOpenAiImageModeration = LlmGptImage2Moderation;
@@ -640,7 +659,7 @@ export type LlmOpenAiGenerateImagesRequest = LlmGenerateImagesRequestBase & {
 export type LlmSubscriptionGenerateImagesRequest = LlmGenerateImagesRequestBase & {
   readonly provider: "openai";
   readonly access: "subscription";
-  readonly model: OpenAiImageModelId;
+  readonly model: ChatGptImageModelId;
   readonly background?: LlmChatGptImageBackground;
 };
 
@@ -681,7 +700,7 @@ function isOpenAiGenerateImagesRequest(
 function isChatGptGenerateImagesRequest(
   request: LlmGenerateImagesRequest,
 ): request is LlmSubscriptionGenerateImagesRequest {
-  return isOpenAiImageModelId(request.model) && request.access === "subscription";
+  return isOpenAiSubscriptionImageModelId(request.model) && request.access === "subscription";
 }
 
 export type LlmFunctionTool<Schema extends z.ZodType, Output> = {
@@ -1560,10 +1579,10 @@ function resolveProvider(
       return {
         ...base,
         provider: "chatgpt",
-        model: isOpenAiImageModelId(model)
+        model: isOpenAiSubscriptionImageModelId(model)
           ? model
           : resolveChatGptProviderModel(model as Parameters<typeof resolveChatGptProviderModel>[0]),
-        serviceTier: isOpenAiImageModelId(model)
+        serviceTier: isOpenAiSubscriptionImageModelId(model)
           ? undefined
           : resolveChatGptServiceTier(route.speed),
       };
@@ -3233,7 +3252,7 @@ function toOpenAiTools(
       case "image-generation": {
         if (options.provider !== "openai") {
           throw new Error(
-            'The hosted image_generation tool is only supported for OpenAI API models. For ChatGPT-authenticated models, use createImageGenerationTool({ provider: "openai", model: "gpt-image-2", access: "subscription" }) as a runtime tool.',
+            `The hosted image_generation tool is only supported for OpenAI API models. For ChatGPT-authenticated models, use createImageGenerationTool({ provider: "openai", model: "${DEFAULT_OPENAI_SUBSCRIPTION_IMAGE_MODEL_ID}", access: "subscription" }) as a runtime tool.`,
           );
         }
         if (tool.imageResolution !== undefined && tool.imageSize !== undefined) {
@@ -3254,6 +3273,11 @@ function toOpenAiTools(
         ) {
           throw new Error("outputCompression requires outputFormat to be jpeg or webp.");
         }
+        const model = tool.model ?? DEFAULT_OPENAI_IMAGE_MODEL_ID;
+        if (!isOpenAiImageModelId(model)) {
+          throw new Error(`Unsupported hosted OpenAI image model: ${model}.`);
+        }
+        validateOpenAiImageQuality(tool.imageQuality, model);
         const size =
           tool.imageResolution ??
           (tool.imageSize ? resolveOpenAiGptImage2Size(tool.imageSize) : undefined);
@@ -3261,13 +3285,13 @@ function toOpenAiTools(
           const validation = validateOpenAiGptImage2Resolution(size);
           if (!validation.valid) {
             throw new Error(
-              `imageResolution ${JSON.stringify(size)} is not supported by ${tool.model ?? "gpt-image-2"}: ${validation.reason}`,
+              `imageResolution ${JSON.stringify(size)} is not supported by ${model}: ${validation.reason}`,
             );
           }
         }
         return {
           type: "image_generation",
-          model: tool.model ?? "gpt-image-2",
+          model,
           ...(tool.action ? { action: tool.action } : {}),
           ...(size ? { size } : {}),
           ...(tool.imageQuality ? { quality: tool.imageQuality } : {}),
@@ -4768,26 +4792,20 @@ function addCosts(...costs: readonly (number | null)[]): number | null {
     : costs.reduce<number>((sum, cost) => sum + (cost ?? 0), 0);
 }
 
-function estimateHostedImageGenerationCostUsd(
+function resolveCostWithHostedImages(
+  cost: LlmCallCostResolution,
   tools: readonly LlmToolConfig[] | undefined,
   responseImages: number,
-): number | null {
-  const imageTool = tools?.find(
-    (tool): tool is LlmOpenAiImageGenerationToolConfig => tool.type === "image-generation",
-  );
-  if (!imageTool || responseImages === 0) {
-    return 0;
+): LlmCallCostResolution {
+  if (
+    cost.costSource !== "subscription" &&
+    responseImages > 0 &&
+    tools?.some((tool) => tool.type === "image-generation")
+  ) {
+    // Responses does not return the renderer's billable image token usage.
+    return { ...cost, costUsd: null, costSource: "unknown" };
   }
-  const imageSize =
-    imageTool.imageResolution ??
-    (imageTool.imageSize ? resolveOpenAiGptImage2Size(imageTool.imageSize) : "auto");
-  return estimateCallCostUsd({
-    modelId: imageTool.model ?? "gpt-image-2",
-    tokens: undefined,
-    responseImages,
-    imageSize,
-    imageQuality: imageTool.imageQuality,
-  });
+  return cost;
 }
 
 type OpenAiToolCall =
@@ -5696,7 +5714,7 @@ async function runTextCall(params: {
     try {
       if (provider === "openai") {
         if (isOpenAiImageModelId(request.model)) {
-          throw new Error("gpt-image-2 is an image generation model; use generateImages().");
+          throw new Error(`${request.model} is an image generation model; use generateImages().`);
         }
         const openAiInput = await maybePrepareOpenAiPromptInput(
           toOpenAiInput(contents, {
@@ -5812,8 +5830,8 @@ async function runTextCall(params: {
           { signal },
         );
       } else if (provider === "chatgpt") {
-        if (isOpenAiImageModelId(request.model)) {
-          throw new Error("gpt-image-2 is an image generation model; use generateImages().");
+        if (isOpenAiSubscriptionImageModelId(request.model)) {
+          throw new Error(`${request.model} is an image generation model; use generateImages().`);
         }
         const chatGptInput = toChatGptInput(contents, {
           defaultMediaResolution: request.mediaResolution,
@@ -6148,7 +6166,7 @@ async function runTextCall(params: {
       const { text, thoughts } = extractTextByChannel(content);
       const outputAttachments = collectLoggedAttachmentsFromLlmParts(mergedParts, "output");
 
-      const costResolution = await resolveCallCostUsd({
+      const textCostResolution = await resolveCallCostUsd({
         speed: request.speed,
         effectiveSpeed: servingMetadata.effectiveSpeed,
         effectiveServiceTier: servingMetadata.serviceTier,
@@ -6163,16 +6181,15 @@ async function runTextCall(params: {
         responseImages,
         imageSize: request.imageSize,
       });
-      const costUsd =
-        providerInfo.access === "subscription"
-          ? null
-          : addCosts(
-              costResolution.costUsd,
-              estimateHostedImageGenerationCostUsd(request.tools, responseImages),
-            );
+      const costResolution = resolveCostWithHostedImages(
+        textCostResolution,
+        request.tools,
+        responseImages,
+      );
+      const { costUsd } = costResolution;
 
       if (latestUsage) {
-        pushEvent({ type: "usage", usage: latestUsage, ...costResolution, costUsd, modelVersion });
+        pushEvent({ type: "usage", usage: latestUsage, ...costResolution, modelVersion });
       }
 
       callLogger?.complete({
@@ -6207,7 +6224,6 @@ async function runTextCall(params: {
         blocked,
         usage: latestUsage,
         ...costResolution,
-        costUsd,
         grounding,
         openAi,
       };
@@ -7472,7 +7488,7 @@ async function runToolLoopInternal(selection: LlmToolLoopRequest): Promise<LlmTo
           const generatedImageCount = responseContentParts.filter(
             (part) => part.type === "inlineData" && isInlineImageMime(part.mimeType),
           ).length;
-          const stepCostResolution = await resolveCallCostUsd({
+          const textCostResolution = await resolveCallCostUsd({
             speed: request.speed,
             effectiveSpeed: servingMetadata.effectiveSpeed,
             effectiveServiceTier: servingMetadata.serviceTier,
@@ -7483,10 +7499,12 @@ async function runToolLoopInternal(selection: LlmToolLoopRequest): Promise<LlmTo
             tokens: usageTokens,
             responseImages: 0,
           });
-          const stepCostUsd = addCosts(
-            stepCostResolution.costUsd,
-            estimateHostedImageGenerationCostUsd(request.modelTools, generatedImageCount),
+          const stepCostResolution = resolveCostWithHostedImages(
+            textCostResolution,
+            request.modelTools,
+            generatedImageCount,
           );
+          const stepCostUsd = stepCostResolution.costUsd;
           totalCostUsd = addCosts(totalCostUsd, stepCostUsd);
 
           if (usageTokens) {
@@ -10002,22 +10020,18 @@ function buildOpenAiImagePrompt(params: {
     .join("\n");
 }
 
-type LlmGptImage2RequestOptions = {
-  readonly model: string;
-  readonly imageResolution?: LlmGptImage2Resolution;
-  readonly imageSize?: LlmGptImage2Size;
-  readonly imageQuality?: LlmGptImage2Quality;
-  readonly outputFormat?: LlmGptImage2OutputFormat;
-  readonly outputCompression?: number;
-  readonly background?: LlmGptImage2Background;
-  readonly moderation?: LlmGptImage2Moderation;
-  readonly partialImages?: LlmGptImage2PartialImageCount;
-  readonly numImages?: LlmGptImage2NumImages;
-};
+function validateOpenAiImageQuality(quality: string | undefined, model: OpenAiImageModelId): void {
+  if (
+    quality !== undefined &&
+    !(OPENAI_IMAGE_QUALITY_LEVELS as readonly string[]).includes(quality)
+  ) {
+    throw new Error(`imageQuality ${JSON.stringify(quality)} is not supported by ${model}.`);
+  }
+}
 
-function resolveGptImage2RequestParams(request: LlmGptImage2RequestOptions): {
+function resolveOpenAiImageRequestParams(request: LlmOpenAiGenerateImagesRequest): {
   readonly size: LlmGptImage2Resolution;
-  readonly quality: LlmGptImage2Quality;
+  readonly quality: LlmOpenAiImageQuality;
   readonly outputFormat: LlmGptImage2OutputFormat | undefined;
   readonly n: LlmGptImage2NumImages;
   readonly background: LlmGptImage2Background | undefined;
@@ -10026,6 +10040,7 @@ function resolveGptImage2RequestParams(request: LlmGptImage2RequestOptions): {
   if (request.imageResolution !== undefined && request.imageSize !== undefined) {
     throw new Error("Provide only one of imageResolution or imageSize.");
   }
+  validateOpenAiImageQuality(request.imageQuality, request.model);
   if (request.partialImages !== undefined) {
     throw new Error("partialImages is only supported for streaming image generation.");
   }
@@ -10107,7 +10122,7 @@ async function generateImagesWithOpenAiImageApi(
     requestedSpeed: request.speed,
   });
   const startedAtMs = Date.now();
-  const params = resolveGptImage2RequestParams(request);
+  const params = resolveOpenAiImageRequestParams(request);
   const styleImages = await createOpenAiStyleImageFiles(request.styleImages);
   const hasStyleImages = Boolean(styleImages && styleImages.length > 0);
   const outputMimeType = resolveOpenAiImageMimeType(params.outputFormat);
@@ -10261,10 +10276,6 @@ async function generateImagesWithChatGptImageApi(
     requestedSpeed: request.speed,
   });
   const startedAtMs = Date.now();
-  const params = resolveGptImage2RequestParams({
-    model: request.model,
-    background: request.background,
-  });
   if ((request.styleImages?.length ?? 0) > 5) {
     throw new Error("ChatGPT image edits support at most 5 style images.");
   }
@@ -10277,7 +10288,7 @@ async function generateImagesWithChatGptImageApi(
     type: "llm.call.started",
     imagePromptCount: promptEntries.length,
     styleImageCount: request.styleImages?.length ?? 0,
-    numImagesPerPrompt: params.n,
+    numImagesPerPrompt: 1,
   });
 
   try {
@@ -10296,9 +10307,9 @@ async function generateImagesWithChatGptImageApi(
         request: {
           ...(styleImages && styleImages.length > 0 ? { images: styleImages } : {}),
           prompt,
-          background: params.background ?? "auto",
-          model: providerInfo.model as "gpt-image-2",
-          n: params.n,
+          background: request.background ?? "auto",
+          model: request.model,
+          n: 1,
           quality: "auto",
           size: "auto",
         },
@@ -10500,7 +10511,8 @@ export async function generateImages(selection: LlmGenerateImagesRequest): Promi
             input: inputMessages,
             responseModalities: ["IMAGE", "TEXT"],
             imageAspectRatio: request.imageAspectRatio,
-            imageSize: request.imageSize ?? "2K",
+            imageSize:
+              request.imageSize ?? (request.model === "gemini-3.1-flash-lite-image" ? "1K" : "2K"),
             telemetry: false,
           });
           totalCostUsd = addCosts(totalCostUsd, result.costUsd);

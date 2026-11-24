@@ -15,10 +15,13 @@ const currentModels = [
   ["deepseek-v4.1-flash-1017", "accounts/fireworks/models/deepseek-v4p1-flash-1017"],
   ["glm-5.3", "accounts/fireworks/models/glm-5p3"],
   ["kimi-k3", "accounts/fireworks/models/kimi-k3"],
+  ["glm-5.3-flash", "accounts/fireworks/models/glm-5p3-flash"],
+  ["kimi-k3.1-pro", "accounts/fireworks/models/kimi-k3p1-pro"],
+  ["minimax-m3.1-flash", "accounts/fireworks/models/minimax-m3p1-flash"],
 ] as const;
 
 describe("fireworks model ids", () => {
-  it("matches the current direct serverless LLM catalogue", () => {
+  it("lists the supported direct serverless LLMs", () => {
     expect(FIREWORKS_MODEL_IDS).toEqual(currentModels.map(([model]) => model));
   });
 

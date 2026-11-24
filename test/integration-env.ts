@@ -4,11 +4,11 @@ import path from "node:path";
 
 import {
   ANTHROPIC_MODEL_IDS,
-  GEMINI_IMAGE_MODEL_IDS,
   GEMINI_TEXT_MODEL_IDS,
   FIREWORKS_MODEL_IDS,
   OPENAI_IMAGE_MODEL_IDS,
   OPENAI_MODEL_IDS,
+  OPENAI_SUBSCRIPTION_IMAGE_MODEL_IDS,
   OPENAI_SUBSCRIPTION_MODEL_IDS,
   isLlmImageModelId,
   loadLocalEnv,
@@ -18,6 +18,7 @@ import {
   type LlmModelRef,
   type LlmTextModelRef,
 } from "../src/index.js";
+import { GEMINI_CURRENT_IMAGE_MODEL_IDS } from "../src/google/client.js";
 import { resolveOpenModelProvider } from "../src/vercel/models.js";
 import { getSupportedModelSpeeds, LLM_SPEEDS, type LlmSpeed } from "../src/model-selection.js";
 
@@ -222,11 +223,17 @@ export function resolveIntegrationRequestedImageModels(): readonly LlmImageModel
   const refs: readonly LlmModelRef[] = raw
     ? parseRequestedModels(raw)
     : [
-        ...OPENAI_IMAGE_MODEL_IDS.flatMap((model) => [
-          { provider: "openai" as const, access: "api" as const, model },
-          { provider: "openai" as const, access: "subscription" as const, model },
-        ]),
-        ...GEMINI_IMAGE_MODEL_IDS.map((model) => ({ provider: "google" as const, model })),
+        ...OPENAI_IMAGE_MODEL_IDS.map((model) => ({
+          provider: "openai" as const,
+          access: "api" as const,
+          model,
+        })),
+        ...OPENAI_SUBSCRIPTION_IMAGE_MODEL_IDS.map((model) => ({
+          provider: "openai" as const,
+          access: "subscription" as const,
+          model,
+        })),
+        ...GEMINI_CURRENT_IMAGE_MODEL_IDS.map((model) => ({ provider: "google" as const, model })),
       ];
   const text = refs.filter((ref) => !isLlmImageModelId(ref.model));
   if (text.length)

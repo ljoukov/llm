@@ -115,6 +115,9 @@ describe("Vercel shared-model routing", () => {
     ["deepseek-v4.1-flash-1017", "deepseek/deepseek-v4.1-flash-1017"],
     ["glm-5.3", "zai/glm-5.3"],
     ["kimi-k3", "moonshotai/kimi-k3"],
+    ["glm-5.3-flash", "zai/glm-5.3-flash"],
+    ["kimi-k3.1-pro", "moonshotai/kimi-k3.1-pro"],
+    ["minimax-m3.1-flash", "minimax/minimax-m3.1-flash"],
   ] as const)("prefers Vercel and cost-sorted routing for %s", async (model, nativeModel) => {
     const { generateText } = await import("../src/llm.js");
     const result = await generateText({ model, input: "hello", thinkingLevel: "high" });

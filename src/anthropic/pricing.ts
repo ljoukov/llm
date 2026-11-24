@@ -1,4 +1,4 @@
-import { isAnthropicModelId, type AnthropicModelId } from "./models.js";
+import { isAnthropicModelId, supportsAnthropicFast, type AnthropicModelId } from "./models.js";
 import type { LlmSpeed } from "../model-selection.js";
 
 export type AnthropicPricing = {
@@ -9,7 +9,7 @@ export type AnthropicPricing = {
   readonly outputRate: number;
 };
 
-// Official standard, global Claude API pricing, verified November 19, 2026 (USD/token):
+// Official standard, global Claude API pricing, verified November 24, 2026 (USD/token):
 // https://platform.claude.com/docs/en/about-claude/pricing
 // Haiku's prompt-length threshold includes normal input, cache reads, and cache writes.
 const ANTHROPIC_PRICING: Readonly<Record<AnthropicModelId, AnthropicPricing>> = {
@@ -41,6 +41,13 @@ const ANTHROPIC_PRICING: Readonly<Record<AnthropicModelId, AnthropicPricing>> = 
     cacheWrite1hRate: 20 / 1_000_000,
     outputRate: 50 / 1_000_000,
   },
+  "claude-fable-5-2": {
+    inputRate: 8 / 1_000_000,
+    cachedRate: 0.2 / 1_000_000,
+    cacheWrite5mRate: 10 / 1_000_000,
+    cacheWrite1hRate: 16 / 1_000_000,
+    outputRate: 40 / 1_000_000,
+  },
 };
 
 const HAIKU_LONG_CONTEXT_PRICING: AnthropicPricing = {
@@ -62,7 +69,7 @@ export function getAnthropicPricing(
     return undefined;
   }
   if (speed !== "standard") {
-    if (speed !== "fast" || modelId !== "claude-opus-5-5") return undefined;
+    if (speed !== "fast" || !supportsAnthropicFast(modelId)) return undefined;
     // Fast mode doubles the standard token rates, including prompt caching.
     // https://platform.claude.com/docs/en/build-with-claude/fast-mode#pricing
     const standard = ANTHROPIC_PRICING[modelId];

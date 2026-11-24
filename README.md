@@ -11,7 +11,7 @@ Unified TypeScript wrapper over:
 - **Anthropic Claude API** and **Claude Code subscription access** (`provider: "anthropic"`)
 - **Google Gemini** via **Vertex AI** or the **Gemini Developer API** (`provider: "google"`)
 - **Vercel AI Gateway** with namespaced model passthrough (`provider: "vercel"`)
-- **Fireworks** for DeepSeek V4.1 Flash, GLM-5.3, and Kimi K3 (`provider: "fireworks"`)
+- **Fireworks** for selected DeepSeek, GLM, Kimi, and MiniMax serverless models (`provider: "fireworks"`)
 - **xAI Grok API** and **Grok CLI subscription access** (`provider: "xai"`)
 - **Native System 1 decisions** with Google, OpenAI, Fireworks Rune, and TypeSafe Jev via `decide()`
 - **Agentic orchestration with subagents** via `runAgentLoop()` + built-in delegation control tools
@@ -21,6 +21,20 @@ Designed around a single streaming API that yields:
 - response text deltas
 - thought (reasoning summary) deltas
 - usage token counts + reported or estimated USD cost, with unknown prices represented explicitly
+
+## Migrating to v17
+
+Public OpenAI Images and hosted Responses image tools now accept GPT Image 2.6. Update public
+`gpt-image-2` selections in image requests, agent settings, and hosted tool configuration:
+
+| v16 selection | v17 replacement |
+| --- | --- |
+| `{ model: "openai:api:gpt-image-2" }` | `{ model: "openai:api:gpt-image-2.6-sunburst" }` |
+| `{ provider: "openai", model: "gpt-image-2" }` | `{ provider: "openai", model: "gpt-image-2.6-flare" }` |
+| `{ type: "image-generation", model: "gpt-image-2" }` | `{ type: "image-generation", model: "gpt-image-2.6-sunburst" }` |
+
+For Codex subscription images, use `{ model: "openai:subscription:gpt-image-2" }`. See
+[Image Generation](#image-generation) for route-specific options and examples.
 
 ## Migrating to v16
 
@@ -148,7 +162,7 @@ The discriminated `LlmModelRef` type rejects unsupported provider/model/access c
 | `openai` | API or subscription | Separate closed literal allowlists of native `gpt-*` IDs; speed is a separate modifier |
 | `anthropic` | API or subscription | Native `claude-*` IDs on either route |
 | `google` | API | Supported Gemini IDs, authenticated with a Gemini key or Vertex service account |
-| `fireworks` | API | The three listed short IDs below |
+| `fireworks` | API | The short IDs in the Fireworks pricing table |
 | `vercel` | API | Known short IDs or a namespaced `publisher/model` ID |
 | `xai` | API or subscription | Grok models exposed by the respective route |
 
@@ -200,7 +214,7 @@ subscribers can use Ultrafast with either model and Pro 200 subscribers can use 
 Enterprise and Edu workspaces can enable access through their administrator.
 See [OpenAI's launch announcement](https://openai.com/index/introducing-gpt-6-2-astra-sol/).
 
-Anthropic fast processing is supported on Claude Opus 5.5. On Vercel AI Gateway,
+Anthropic fast processing is supported on Claude Opus 5.5 and Claude Fable 5.2. On Vercel AI Gateway,
 `openai/gpt-6.2-astra` and `openai/gpt-6.2-sol` support Fast and Ultrafast. Vercel also supports
 Fast on other known OpenAI text IDs and `anthropic/claude-opus-5-5`. Use `listModels()` to inspect
 each route's `supportedSpeeds`. See [Vercel's GPT-6.2 announcement](https://vercel.com/changelog/gpt-6-2-astra-and-sol-now-available-on-ai-gateway).
@@ -370,7 +384,7 @@ const result = await generateText({
 });
 ```
 
-This automatic preference applies only to the three shared short IDs when `provider` is omitted. An explicit provider
+This automatic preference applies to the shared short IDs when `provider` is omitted. An explicit provider
 always wins. Namespaced Vercel IDs require `provider: "vercel"`. Other providers require their own credentials; the
 presence of a Vercel key does not redirect an explicit OpenAI, Anthropic, Google, Fireworks, or xAI request.
 
@@ -552,13 +566,19 @@ console.log(result.usage, result.costUsd, result.costSource);
 
 ### Image Generation
 
-`generateImages()` is the low-level, direct image API. Set `provider: "openai"`, `model: "gpt-image-2"`, and the
-credential route; no GPT text model is involved:
+`generateImages()` calls the image endpoint directly. Set `provider: "openai"` and select an image
+model for your credential route.
 
-| Access | Authentication and billing | Endpoint |
+| Access | Model IDs | Authentication and billing |
 | --- | --- | --- |
-| `"api"` (default) | `OPENAI_API_KEY` / public API billing | OpenAI Images API `/v1/images/generations` or `/v1/images/edits` |
-| `"subscription"` | ChatGPT/Codex login / subscription allowance | ChatGPT Codex `/backend-api/codex/images/generations` or `/backend-api/codex/images/edits` |
+| `"api"` (default) | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | `OPENAI_API_KEY` / public API billing |
+| `"subscription"` | `gpt-image-2` | ChatGPT/Codex login / subscription allowance |
+
+For public API callers migrating from `{ model: "gpt-image-2" }`, use
+`{ model: "gpt-image-2.6-sunburst" }` or `{ model: "gpt-image-2.6-flare" }`. The same replacements
+apply to hosted Responses image tools and explicit public API `imageGenerationTool` selections.
+OpenAI retires the old model on the public API on February 10, 2027. See
+[OpenAI's deprecation schedule](https://developers.openai.com/api/docs/deprecations).
 
 Providing `styleImages` selects the corresponding edit endpoint. Otherwise, the generation
 endpoint is used. The subscription path calls GPT Image 2 directly; it does not send the prompt
@@ -570,7 +590,7 @@ through Responses or an orchestrating text model.
 import {
   generateImages,
   type LlmOpenAiImageResolution,
-  OPENAI_GPT_IMAGE_2_QUALITY_LEVELS,
+  OPENAI_IMAGE_QUALITY_LEVELS,
   OPENAI_GPT_IMAGE_2_RESOLUTIONS,
   OPENAI_GPT_IMAGE_2_SEMANTIC_SIZE_RESOLUTIONS,
   OPENAI_GPT_IMAGE_2_SIZE_CONSTRAINTS,
@@ -580,7 +600,7 @@ const customResolution = "1440x960" satisfies LlmOpenAiImageResolution;
 
 const images = await generateImages({
   provider: "openai",
-  model: "gpt-image-2",
+  model: "gpt-image-2.6-sunburst",
   stylePrompt: "Warm amber desk light, deep blue night, cinematic laboratory mood.",
   imagePrompts: ["A compact lab bench still life with glassware and an open notebook"],
   imageSize: "landscape",
@@ -588,7 +608,7 @@ const images = await generateImages({
   numImages: 1,
 });
 
-console.log(OPENAI_GPT_IMAGE_2_RESOLUTIONS, OPENAI_GPT_IMAGE_2_QUALITY_LEVELS);
+console.log(OPENAI_GPT_IMAGE_2_RESOLUTIONS, OPENAI_IMAGE_QUALITY_LEVELS);
 console.log(OPENAI_GPT_IMAGE_2_SEMANTIC_SIZE_RESOLUTIONS);
 console.log(OPENAI_GPT_IMAGE_2_SIZE_CONSTRAINTS);
 console.log(images[0]?.mimeType, images[0]?.data.byteLength);
@@ -596,7 +616,7 @@ console.log(images[0]?.mimeType, images[0]?.data.byteLength);
 // Use imageResolution instead when exact/custom dimensions are required.
 const exactImages = await generateImages({
   provider: "openai",
-  model: "gpt-image-2",
+  model: "gpt-image-2.6-flare",
   stylePrompt: "Technical product illustration.",
   imagePrompts: ["An exploded view of a mechanical keyboard switch"],
   imageResolution: customResolution,
@@ -606,7 +626,7 @@ const exactImages = await generateImages({
 });
 ```
 
-GPT Image 2 has two mutually exclusive size controls:
+The public image models have two mutually exclusive size controls.
 
 - `imageSize`: `"square"` → `1024x1024`, `"landscape"` → `1536x1024`, `"portrait"` →
   `1024x1536`, or `"auto"`.
@@ -625,27 +645,17 @@ and `imagePrompts` compose the generation/edit prompt. `imagePrompts` produces o
 entry, while `numImages` controls `n` within each request. `partialImages` is reserved for a
 streaming image API and is rejected by the non-streaming `generateImages()` call.
 
-The official GPT Image 2 output estimates for one image, checked October 22, 2026, are:
-
-| Quality | Square `1024x1024` | Portrait `1024x1536` | Landscape `1536x1024` |
-| --- | ---: | ---: | ---: |
-| `low` | $0.006 | $0.005 | $0.005 |
-| `medium` | $0.053 | $0.041 | $0.041 |
-| `high` | $0.211 | $0.165 | $0.165 |
-
-When usage is reported, the library prices prompt text at $5, input images at $8, and image output
-at $30 per million tokens. It uses reported output tokens for any generated resolution and avoids
-adding the per-image estimate again. Direct Images API calls have no cached-input discount.
-When output usage is missing, the table supplies an approximate output charge; custom resolutions
-use the nearest listed orientation, and `auto` uses the medium square default. Known input tokens
-are still added. Consult the current
-[OpenAI image generation cost calculator](https://developers.openai.com/api/docs/guides/image-generation#calculating-costs)
-before relying on a snapshot.
+Both models accept `low`, `medium`, `high`, `xhigh`, `max`, and `auto` quality. Standard rates per
+million tokens are $5 for prompt text, $8 for input images, and $30 for image output. The library
+uses reported token usage. The total cost is unknown for hosted Responses calls that render an
+image without reporting the renderer's token usage. Use the [OpenAI image generation cost calculator](https://developers.openai.com/api/docs/guides/image-generation#calculating-costs)
+for a per-image estimate by quality and resolution.
 
 #### Direct ChatGPT subscription API
 
 To use ChatGPT/Codex subscription-backed image generation, select `provider: "openai", access: "subscription"`
-with the same `gpt-image-2` model ID:
+with the model ID used by Codex, `gpt-image-2`. See the
+[Codex image generation guide](https://learn.chatgpt.com/docs/image-generation#generate-or-edit-an-image).
 
 ```ts
 const images = await generateImages({
@@ -682,7 +692,7 @@ quality, and background on `auto`:
 
 Structured non-auto size requests were normalized by the private service and are intentionally not
 part of the subscription API. Prompt-driven aspect ratios work, but exact pixel dimensions remain
-service-selected. Use public `gpt-image-2` with `imageResolution` when pixel dimensions are a hard
+service-selected. Use a public GPT Image 2.6 model with `imageResolution` when pixel dimensions are a hard
 requirement.
 
 #### Image generation in agent loops
@@ -708,11 +718,12 @@ console.log(result.steps.flatMap((step) => step.toolCalls));
 By default, the convenience option follows the outer model's credential route:
 
 - An OpenAI API text model such as `gpt-6.2-sol` receives the provider-hosted Responses
-  `image_generation` tool with nested `model: "gpt-image-2"`.
+  `image_generation` tool with nested `model: "gpt-image-2.6-sunburst"`.
 - A ChatGPT-authenticated text model receives a runtime `image_generation` function tool that
   directly calls the subscription Images endpoint with `model: "gpt-image-2"`.
 
-Set `imageGenerationTool` to an explicit `{ provider: "openai", model: "gpt-image-2", access }` object to override that default.
+To select Flare explicitly, set `imageGenerationTool` to
+`{ provider: "openai", access: "api", model: "gpt-image-2.6-flare" }`.
 Structured size and quality options require API access; subscription
 tools derive aspect ratio from the prompt and let the service select quality automatically.
 
@@ -749,7 +760,7 @@ const result = await runToolLoop({
   modelTools: [
     {
       type: "image-generation",
-      model: "gpt-image-2",
+      model: "gpt-image-2.6-sunburst",
       imageSize: "landscape",
       imageQuality: "high",
       outputFormat: "webp",
@@ -764,9 +775,8 @@ const generated = result.content?.parts.find((part) => part.type === "inlineData
 The hosted public tool additionally exposes `action`, `outputFormat`, `outputCompression`,
 `moderation`, and `inputImageMask`. It is only available with OpenAI API text models. For a
 ChatGPT-authenticated outer model, use `imageGenerationTool` or `createImageGenerationTool()` so
-rendering happens through the direct subscription endpoint. GPT Image 2 always processes input
-images at high fidelity, and this library does not expose paid partial-image streaming until it can
-surface those intermediate images as events.
+rendering happens through the direct subscription endpoint. GPT Image models process input images
+at high fidelity. The library returns completed images.
 
 ### Streaming (response + thoughts + usage)
 
@@ -950,7 +960,7 @@ const input: LlmInputMessage[] = [
   },
 ];
 
-const result = await generateText({ provider: "google", model: "gemini-2.5-pro", input });
+const result = await generateText({ provider: "google", model: "gemini-3.8-flash", input });
 console.log(result.text);
 ```
 
@@ -1023,6 +1033,17 @@ Neon and Hydrogen also accept `xhigh`. The default thinking policy maps `max` an
 highest supported level. Context resolution uses a unified 1,048,576-token window and up to 65,536 output tokens
 per streamed segment. See the [Gemini 4 model guide](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/start/get-started-with-gemini-4).
 
+The Gemini 3 text options include `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`,
+and `gemini-3.1-flash-lite`. On Vertex, Gemini 3.6 Flash retires on January 28, 2027 and Gemini 2.5 Pro
+is already retired. See the [Google Cloud model lifecycle](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/model-versions).
+
+For image generation, use `gemini-nano-banana-2.1`, `gemini-3-pro-image`, or `gemini-3.1-flash-lite-image`.
+Flash-Lite Image generates 1K images, which is also its default in `generateImages()`. To migrate from
+`gemini-3.1-flash-image-preview` or `gemini-3-pro-image-preview`, use `gemini-3.1-flash-image` or
+`gemini-3-pro-image`, respectively. The wrapper still accepts the preview IDs for accounts that can serve them.
+Google recommends Nano Banana 2.1 for new projects using the Flash Image family.
+See the [Gemini image generation guide](https://aistudio.google.com/docs/image-generation).
+
 ### Anthropic Claude API
 
 ```ts
@@ -1039,7 +1060,8 @@ console.log(result.provider, result.access); // "anthropic", "api"
 console.log(result.text, result.usage, result.costUsd);
 ```
 
-Supported native IDs are `claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5`, and `claude-fable-5-1`.
+Supported native IDs are `claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5`, `claude-fable-5-1`,
+and `claude-fable-5-2`.
 The API route uses the native Messages API with response/thought streaming, validated JSON outputs, and JSON function
 tools. Tool loops accept `maxOutputTokens` (default `32_000`, maximum `128_000`), including reasoning. Unsupported
 hosted tools and freeform tools return explicit errors.
@@ -1062,6 +1084,8 @@ console.log(result.provider, result.access); // "anthropic", "subscription"
 
 Each call launches the Claude Code runtime through the Agent SDK and uses `CLAUDE_CODE_OAUTH_TOKEN` when supplied,
 or its existing local subscription login.
+Fable 5.2 requires Claude Code v2.1.321 or later and can use paid usage credits depending on your plan.
+See [Claude Code model configuration](https://code.claude.com/docs/en/model-config#work-with-fable).
 The subscription route supports text/thought streaming, schema-validated JSON, application function tools, terminal
 tools, cancellation, steering, and inherited subagent models. Only the caller's tools are enabled; Claude Code's
 built-in tools and local project customizations are disabled. Previous messages are supplied as a role-labeled
@@ -1083,7 +1107,7 @@ Known models include input, output, cached-input, and supported cache-write rate
 corresponding API rates where available. A model without known prices has an unknown cost; it is never reported as
 free solely because the library has no pricing data.
 
-Paid Standard rates checked November 19, 2026 against the [Gemini Developer API pricing](https://aistudio.google.com/docs/pricing)
+Paid Standard rates checked November 24, 2026 against the [Gemini Developer API pricing](https://aistudio.google.com/docs/pricing)
 and [Claude pricing](https://platform.claude.com/docs/en/about-claude/pricing) pages.
 Prices below are USD per million tokens. Output rates include billed reasoning tokens.
 
@@ -1095,13 +1119,18 @@ Prices below are USD per million tokens. Output rates include billed reasoning t
 | `gemini-4-carbon`, from Dec 1, 2026 | $4 | $0.20 | $20 | — |
 | `gemini-4-argon`, through Nov 30, 2026 | $2 | $0.10 | $10 | — |
 | `gemini-4-argon`, from Dec 1, 2026 | $4 | $0.20 | $20 | — |
-| `gemini-3.8-flash`, through Dec 31, 2026 | $0.75 | $0.075 | $3.75 | — |
-| `gemini-3.8-flash`, from Jan 1, 2027 | $1.50 | $0.15 | $7.50 | — |
+| `gemini-3.8-flash`, `gemini-3.6-flash`, through Dec 31, 2026 | $0.75 | $0.075 | $3.75 | — |
+| `gemini-3.8-flash`, `gemini-3.6-flash`, from Jan 1, 2027 | $1.50 | $0.15 | $7.50 | — |
+| `gemini-3.5-flash-lite` | $0.30 | $0.03 | $2.50 | — |
+| `gemini-3.1-flash-lite`, text/image/video input | $0.25 | $0.025 | $1.50 | — |
 | `claude-haiku-5-5`, prompt ≤100,000 tokens | $0.10 | $0.01 | $0.50 | $0.125 / $0.20 |
 | `claude-haiku-5-5`, prompt >100,000 tokens | $0.50 | $0.05 | $2.50 | $0.625 / $1 |
 | `claude-sonnet-5-5` | $2 | $0.10 | $10 | $2.50 / $4 |
 | `claude-opus-5-5` | $4 | $0.20 | $20 | $5 / $8 |
 | `claude-fable-5-1` | $10 | $0.25 | $50 | $12.50 / $20 |
+| `claude-fable-5-2` | $8 | $0.20 | $40 | $10 / $16 |
+
+Fast mode doubles the listed token rates for Claude Opus 5.5 and Claude Fable 5.2.
 
 The estimator applies scheduled Gemini rate changes at midnight UTC. Gemini Argon supports implicit caching
 only. Haiku's threshold includes uncached input, cache reads, and cache writes; the higher rates apply to the whole
@@ -1110,17 +1139,27 @@ reasoning, so it is charged once. Cache-write usage is priced when reported; the
 implicitly. Estimates cover token inference; search/tool charges, cache storage, taxes, and account-specific discounts
 are excluded.
 
-Gemini `latest` aliases use the concrete response model version's rate when known, with the last documented alias
-target as a fallback. On the Gemini Developer API, requests to `gemini-2.5-pro` and `gemini-2.5-flash` switch to
+Gemini `latest` aliases use the concrete response model version's rate when known. The November 24 Developer API
+check observed `gemini-flash-latest` serving `gemini-3.8-flash` and `gemini-flash-lite-latest` serving
+`gemini-3.5-flash-lite`. On the Gemini Developer API, requests to `gemini-2.5-pro` and `gemini-2.5-flash` switch to
 the prices of `gemini-3.8-flash` and `gemini-3.5-flash-lite` respectively on December 1, 2026. See the
 [Gemini release notes](https://aistudio.google.com/docs/changelog#11-02-2026).
 Generation estimates use paid Standard Developer API or global Vertex rates according to the serving backend.
 Google model discovery lists Developer API rates.
-Image estimates use reported image tokens when available and published output-token counts by image size otherwise.
+
+Gemini image rates are USD per million tokens. When the API omits image-token counts, estimates use the
+number of generated images and the requested resolution. See [Google Cloud image pricing](https://cloud.google.com/model-garden/pricing#nano-banana).
+
+| Model | Input | Cached input (global Vertex) | Text output | Image output |
+| --- | ---: | ---: | ---: | ---: |
+| `gemini-nano-banana-2.1` | $1.50 | $0.15 | $7.50 | $30 |
+| `gemini-3-pro-image` | $2 | $0.20 | $12 | $120 |
+| `gemini-3.1-flash-lite-image` | $0.25 | $0.025 | $1.50 | $30 |
+| `gemini-3.1-flash-image` | $0.50 | $0.05 | $3 | $60 |
 
 ### Vercel AI Gateway and Fireworks
 
-The three shared short model IDs work with either provider. Vercel also accepts namespaced IDs directly. Requests use the
+The shared short model IDs work with either provider. Vercel also accepts namespaced IDs directly. Requests use the
 [OpenAI-compatible AI Gateway API](https://vercel.com/docs/ai-gateway/openai-compat) at
 `https://ai-gateway.vercel.sh/v1` with these model IDs:
 
@@ -1129,6 +1168,9 @@ The three shared short model IDs work with either provider. Vercel also accepts 
 | `deepseek-v4.1-flash-1017` | `deepseek/deepseek-v4.1-flash-1017` |
 | `glm-5.3` | `zai/glm-5.3` |
 | `kimi-k3` | `moonshotai/kimi-k3` |
+| `glm-5.3-flash` | `zai/glm-5.3-flash` |
+| `kimi-k3.1-pro` | `moonshotai/kimi-k3.1-pro` |
+| `minimax-m3.1-flash` | `minimax/minimax-m3.1-flash` |
 
 Set `VERCEL_AI_GATEWAY_API_KEY` to prefer Vercel automatically, or choose either provider using `LLM_PROVIDER` or the
 request's `provider` option. The resolved provider is reported as `"vercel"` or `"fireworks"` in results and events.
@@ -1142,16 +1184,20 @@ in RAM. The library includes fallback rates for selected models.
 
 #### Fireworks pricing
 
-Use the short library model IDs below to select the direct Fireworks serverless models. Rates checked November 19,
-2026 against the [Fireworks pricing page](https://docs.fireworks.ai/serverless/pricing).
+Use the short library model IDs below to select the direct Fireworks serverless models. Standard rates checked
+November 24, 2026. [Fireworks serverless pricing](https://docs.fireworks.ai/serverless/pricing) ·
+[MiniMax M3.1 Flash rates](https://fireworks.ai/models/fireworks/minimax-m3p1-flash)
 
 | Library model ID | Fireworks model suffix | Input / cached / output USD per million tokens |
 | --- | --- | --- |
 | `deepseek-v4.1-flash-1017` | `deepseek-v4p1-flash-1017` | $0.3 / $0.006 / $1.2 |
 | `glm-5.3` | `glm-5p3` | $1.4 / $0.26 / $4.4 |
 | `kimi-k3` | `kimi-k3` | $3 / $0.3 / $15 |
+| `glm-5.3-flash` | `glm-5p3-flash` | $0.15 / $0.03 / $0.50 |
+| `kimi-k3.1-pro` | `kimi-k3p1-pro` | $2 / $0.20 / $10 |
+| `minimax-m3.1-flash` | `minimax-m3p1-flash` | $0.15 / $0.015 / $0.60 |
 
-The Fireworks text-generation allowlist is limited to these three models. Use Vercel's explicit namespaced route for other Gateway models.
+Use Vercel's explicit namespaced route for other Gateway models.
 The separate [Decisions API](#decisions-system-1) also supports Fireworks Rune.
 
 #### Shared streaming and tool-loop behavior
@@ -1250,7 +1296,7 @@ Both OpenAI access routes support the following native text IDs.
 | `gpt-6.1-terra` | `standard`, `fast` |
 | `gpt-6-luna` | `standard`, `fast` |
 
-For images, use `gpt-image-2` on either route. Select `access: "subscription"` explicitly for ChatGPT/Codex.
+For images using ChatGPT/Codex, select `{ model: "openai:subscription:gpt-image-2" }`.
 The explicit OpenAI subscription route also accepts the `experimental-chatgpt-*` prefix for private model suffixes.
 Experimental prices remain unknown unless a supported `pricingModelId` is supplied to the estimator.
 

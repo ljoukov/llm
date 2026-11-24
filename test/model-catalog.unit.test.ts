@@ -76,8 +76,8 @@ describe("RAM model catalogue", () => {
   it("keeps API and subscription catalogues distinct without remote discovery", async () => {
     const api = await listModels({ provider: "openai" });
     const subscription = await listModels({ provider: "openai", access: "subscription" });
-    expect(api.map(({ model }) => model).sort()).toEqual(
-      subscription.map(({ model }) => model).sort(),
+    expect(api.filter(({ type }) => type === "language").map(({ model }) => model)).toEqual(
+      subscription.filter(({ type }) => type === "language").map(({ model }) => model),
     );
     for (const [access, catalogue] of [
       ["api", api],
@@ -178,6 +178,17 @@ describe("RAM model catalogue", () => {
       });
     }
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("lists current Gemini image IDs for new requests", async () => {
+    const models = await listModels({ provider: "google" });
+
+    expect(models.filter(({ type }) => type === "image").map(({ model }) => model)).toEqual([
+      "gemini-nano-banana-2.1",
+      "gemini-3-pro-image",
+      "gemini-3.1-flash-lite-image",
+      "gemini-3.1-flash-image",
+    ]);
   });
 
   it("lists native Fireworks decisions separately from its language models", async () => {
@@ -351,7 +362,29 @@ describe("RAM model catalogue", () => {
       supportedSpeeds: ["standard", "fast"],
       pricingBySpeed: { fast: { inputRate: 8 / 1_000_000, outputRate: 40 / 1_000_000 } },
     });
+    expect(anthropic.find((model) => model.model === "claude-fable-5-2")).toMatchObject({
+      supportedSpeeds: ["standard", "fast"],
+      pricingBySpeed: {
+        standard: { inputRate: 8 / 1_000_000, outputRate: 40 / 1_000_000 },
+        fast: { inputRate: 16 / 1_000_000, outputRate: 80 / 1_000_000 },
+      },
+    });
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("lists the supported image models for each OpenAI access route", async () => {
+    const api = (await listModels({ provider: "openai", access: "api" })).filter(
+      (model) => model.type === "image",
+    );
+    const subscription = (await listModels({ provider: "openai", access: "subscription" })).filter(
+      (model) => model.type === "image",
+    );
+    expect(api.map((model) => model.model)).toEqual([
+      "gpt-image-2.6-sunburst",
+      "gpt-image-2.6-flare",
+    ]);
+    expect(subscription.map((model) => model.model)).toEqual(["gpt-image-2"]);
+    for (const model of [...api, ...subscription]) expect(model.supportedSpeeds).toEqual([]);
   });
 
   it("parses public per-token rates and preserves real free models", async () => {

@@ -15,7 +15,8 @@ export function supportsOpenAiUltrafast(model: string): boolean {
   return model === "gpt-6.2-astra" || model === "gpt-6.2-sol";
 }
 
-export const OPENAI_IMAGE_MODEL_IDS = ["gpt-image-2"] as const;
+export const OPENAI_IMAGE_MODEL_IDS = ["gpt-image-2.6-sunburst", "gpt-image-2.6-flare"] as const;
+export const DEFAULT_OPENAI_IMAGE_MODEL_ID = OPENAI_IMAGE_MODEL_IDS[0];
 export type OpenAiImageModelId = (typeof OPENAI_IMAGE_MODEL_IDS)[number];
 
 export function isOpenAiImageModelId(value: string): value is OpenAiImageModelId {
@@ -24,6 +25,7 @@ export function isOpenAiImageModelId(value: string): value is OpenAiImageModelId
 
 export const CHATGPT_IMAGE_MODEL_IDS = ["gpt-image-2"] as const;
 export const OPENAI_SUBSCRIPTION_IMAGE_MODEL_IDS = CHATGPT_IMAGE_MODEL_IDS;
+export const DEFAULT_OPENAI_SUBSCRIPTION_IMAGE_MODEL_ID = OPENAI_SUBSCRIPTION_IMAGE_MODEL_IDS[0];
 export const isOpenAiSubscriptionImageModelId = isChatGptImageModelId;
 export type ChatGptImageModelId = (typeof CHATGPT_IMAGE_MODEL_IDS)[number];
 
@@ -143,6 +145,16 @@ export function validateOpenAiGptImage2Resolution(
 export const OPENAI_GPT_IMAGE_2_QUALITY_LEVELS = ["low", "medium", "high", "auto"] as const;
 export type OpenAiGptImage2Quality = (typeof OPENAI_GPT_IMAGE_2_QUALITY_LEVELS)[number];
 
+export const OPENAI_IMAGE_QUALITY_LEVELS = [
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+  "auto",
+] as const;
+export type OpenAiImageQuality = (typeof OPENAI_IMAGE_QUALITY_LEVELS)[number];
+
 export const OPENAI_GPT_IMAGE_2_OUTPUT_FORMATS = ["png", "jpeg", "webp"] as const;
 export type OpenAiGptImage2OutputFormat = (typeof OPENAI_GPT_IMAGE_2_OUTPUT_FORMATS)[number];
 
@@ -164,8 +176,6 @@ export const CHATGPT_MODEL_IDS = OPENAI_MODEL_IDS;
 export const OPENAI_SUBSCRIPTION_MODEL_IDS = CHATGPT_MODEL_IDS;
 export type OpenAiSubscriptionModelId = ChatGptModelId;
 export const isOpenAiSubscriptionModelId = isChatGptModelId;
-
-const CHATGPT_IMAGE_GENERATION_PROVIDER_MODEL = "gpt-image-2" as const;
 
 export const EXPERIMENTAL_CHATGPT_MODEL_PREFIX = "experimental-chatgpt-" as const;
 
@@ -205,10 +215,6 @@ export function stripChatGptPrefix(model: ChatGptModelId): string {
 
 export function resolveChatGptProviderModel(model: ChatGptModelId): string {
   return stripChatGptPrefix(model);
-}
-
-export function resolveChatGptImageProviderModel(_model: ChatGptImageModelId): string {
-  return CHATGPT_IMAGE_GENERATION_PROVIDER_MODEL;
 }
 
 export function resolveChatGptServiceTier(

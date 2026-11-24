@@ -103,6 +103,7 @@ describe("Anthropic tool loops", () => {
     "claude-sonnet-5-5",
     "claude-opus-5-5",
     "claude-fable-5-1",
+    "claude-fable-5-2",
   ] as const)("executes and preserves signed thinking for %s", async (model) => {
     const { runToolLoop, tool } = await import("../src/llm.js");
     const events: any[] = [];

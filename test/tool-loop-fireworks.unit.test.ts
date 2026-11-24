@@ -224,6 +224,9 @@ describe("runToolLoop (Fireworks)", () => {
     "deepseek-v4.1-flash-1017",
     "glm-5.3",
     "kimi-k3",
+    "glm-5.3-flash",
+    "kimi-k3.1-pro",
+    "minimax-m3.1-flash",
   ] as const)("executes reasoning function tools for %s", async (model) => {
     requests = [];
     callCount = 0;

@@ -34,7 +34,14 @@ import {
   type LlmUsageTokens,
   runToolLoop,
 } from "./llm.js";
-import type { OpenAiImageModelId } from "./openai/models.js";
+import {
+  DEFAULT_OPENAI_IMAGE_MODEL_ID,
+  DEFAULT_OPENAI_SUBSCRIPTION_IMAGE_MODEL_ID,
+  isOpenAiImageModelId,
+  isOpenAiSubscriptionImageModelId,
+  type ChatGptImageModelId,
+  type OpenAiImageModelId,
+} from "./openai/models.js";
 import { type ResolvedModelRef, resolveModelRef } from "./model-selection.js";
 import {
   collectFileUploadMetrics,
@@ -87,7 +94,7 @@ export type AgentSubscriptionImageGenerationToolConfig = AgentImageGenerationToo
   /** Select image rendering through the OpenAI subscription. */
   readonly provider?: "openai";
   readonly access: "subscription";
-  readonly model?: OpenAiImageModelId;
+  readonly model?: ChatGptImageModelId;
 };
 
 export type AgentImageGenerationToolConfig =
@@ -577,10 +584,16 @@ function resolveAgentImageGenerationTools(
   if (config.enabled === false) {
     return { runtimeTools: {}, modelTools: [] };
   }
+  if (config.provider !== undefined && config.provider !== "openai") {
+    throw new Error(`Unsupported imageGenerationTool provider: ${config.provider}.`);
+  }
 
+  const imageAccess = config.access ?? (config.model ? "api" : outerRoute.access);
   const defaultImageModel =
     outerRoute.provider === "openai" || config.access === "subscription"
-      ? ("gpt-image-2" as const)
+      ? imageAccess === "subscription"
+        ? DEFAULT_OPENAI_SUBSCRIPTION_IMAGE_MODEL_ID
+        : DEFAULT_OPENAI_IMAGE_MODEL_ID
       : undefined;
   const imageModel = config.model ?? defaultImageModel;
   if (!imageModel) {
@@ -592,14 +605,33 @@ function resolveAgentImageGenerationTools(
   const imageResolution = "imageResolution" in config ? config.imageResolution : undefined;
   const imageSize = "imageSize" in config ? config.imageSize : undefined;
   const imageQuality = "imageQuality" in config ? config.imageQuality : undefined;
-  const imageAccess = config.access ?? (config.model ? "api" : outerRoute.access);
-  resolveModelRef({
-    provider: config.provider ?? "openai",
-    access: imageAccess,
-    model: imageModel,
-  });
+  if (imageAccess === "subscription") {
+    if (!isOpenAiSubscriptionImageModelId(imageModel)) {
+      throw new Error(`Unsupported model/access combination: openai:subscription:${imageModel}.`);
+    }
+    if (imageResolution !== undefined || imageSize !== undefined || imageQuality !== undefined) {
+      throw new Error(
+        "ChatGPT subscription image generation always uses automatic size and quality. Put the desired orientation or aspect ratio in the image prompt instead.",
+      );
+    }
+    return {
+      runtimeTools: {
+        image_generation: createImageGenerationTool({
+          provider: "openai",
+          access: "subscription",
+          model: imageModel,
+          background: config.background,
+          signal,
+        }),
+      },
+      modelTools: [],
+    };
+  }
+  if (!isOpenAiImageModelId(imageModel)) {
+    throw new Error(`Unsupported model/access combination: openai:api:${imageModel}.`);
+  }
 
-  if (outerRoute.provider === "openai" && outerRoute.access === "api" && imageAccess === "api") {
+  if (outerRoute.provider === "openai" && outerRoute.access === "api") {
     return {
       runtimeTools: {},
       modelTools: [
@@ -615,20 +647,11 @@ function resolveAgentImageGenerationTools(
     };
   }
 
-  if (
-    imageAccess === "subscription" &&
-    (imageResolution !== undefined || imageSize !== undefined || imageQuality !== undefined)
-  ) {
-    throw new Error(
-      "ChatGPT subscription image generation always uses automatic size and quality. Put the desired orientation or aspect ratio in the image prompt instead.",
-    );
-  }
-
   return {
     runtimeTools: {
       image_generation: createImageGenerationTool({
         provider: "openai",
-        access: imageAccess,
+        access: "api",
         model: imageModel,
         ...(imageResolution ? { imageResolution } : {}),
         ...(imageSize ? { imageSize } : {}),

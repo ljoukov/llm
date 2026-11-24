@@ -44,6 +44,7 @@ describe("Anthropic text and JSON streams", () => {
     "claude-sonnet-5-5",
     "claude-opus-5-5",
     "claude-fable-5-1",
+    "claude-fable-5-2",
   ] as const)("streams %s with usage and cost", async (model) => {
     const { streamText } = await import("../src/llm.js");
     const call = streamText({

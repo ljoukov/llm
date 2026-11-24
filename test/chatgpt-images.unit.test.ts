@@ -300,7 +300,10 @@ describe("ChatGPT subscription image wrappers", () => {
     expect(openAiImagesMock.edit).not.toHaveBeenCalled();
   });
 
-  it("normalizes a qualified API image string to the same native Image API request", async () => {
+  it.each([
+    "gpt-image-2.6-sunburst",
+    "gpt-image-2.6-flare",
+  ] as const)("normalizes a qualified API image string for %s to the same native Image API request", async (model) => {
     openAiImagesMock.generate.mockResolvedValue({ data: [{ b64_json: generatedBase64 }] });
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
@@ -308,16 +311,16 @@ describe("ChatGPT subscription image wrappers", () => {
       stylePrompt: "Simple icon style.",
       imagePrompts: ["A blue square"],
       imageResolution: "1024x1024",
-      imageQuality: "low",
+      imageQuality: "xhigh",
     } as const;
 
     const nativeImages = await generateImages({
       ...shared,
       provider: "openai",
       access: "api",
-      model: "gpt-image-2",
+      model,
     });
-    const qualifiedImages = await generateImages({ ...shared, model: "openai:api:gpt-image-2" });
+    const qualifiedImages = await generateImages({ ...shared, model: `openai:api:${model}` });
 
     expect(qualifiedImages).toEqual(nativeImages);
     expect(openAiImagesMock.generate).toHaveBeenCalledTimes(2);
@@ -325,10 +328,10 @@ describe("ChatGPT subscription image wrappers", () => {
       openAiImagesMock.generate.mock.calls[0]?.[0],
     );
     expect(openAiImagesMock.generate.mock.calls[0]?.[0]).toMatchObject({
-      model: "gpt-image-2",
+      model,
       n: 1,
       size: "1024x1024",
-      quality: "low",
+      quality: "xhigh",
     });
     expect(openAiImagesMock.edit).not.toHaveBeenCalled();
     expect(chatGptAuthMock.getChatGptAuthProfile).not.toHaveBeenCalled();
@@ -336,9 +339,27 @@ describe("ChatGPT subscription image wrappers", () => {
   });
 
   it.each([
+    { model: "gpt-image-2" },
     { provider: "openai", access: "api", model: "gpt-image-2" },
-    { provider: "openai", access: "subscription", model: "gpt-image-2" },
     { model: "openai:api:gpt-image-2" },
+    { provider: "openai", access: "subscription", model: "gpt-image-2.6-flare" },
+    { model: "openai:subscription:gpt-image-2.6-sunburst" },
+  ] as const)("rejects an image model on the wrong route before provider calls for %j", async (selection) => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      generateImages({ ...selection, stylePrompt: "", imagePrompts: ["A blue square"] } as never),
+    ).rejects.toThrow(/model/i);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(chatGptAuthMock.getChatGptAuthProfile).not.toHaveBeenCalled();
+    expect(openAiImagesMock.generate).not.toHaveBeenCalled();
+    expect(openAiImagesMock.edit).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { provider: "openai", access: "api", model: "gpt-image-2.6-sunburst" },
+    { provider: "openai", access: "subscription", model: "gpt-image-2" },
+    { model: "openai:api:gpt-image-2.6-flare" },
     { model: "openai:subscription:gpt-image-2" },
   ] as const)("rejects image speed controls before auth or provider calls for %j", async (selection) => {
     const fetchMock = vi.fn();

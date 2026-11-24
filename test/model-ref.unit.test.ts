@@ -187,11 +187,25 @@ function _checkPublicRequestTypes(): void {
   void runAgentLoop({ ...invalidGoogleSubscription, input, tools });
   // @ts-expect-error Qualified passthrough IDs are limited to Vercel.
   void runAgentLoop({ ...invalidQualifiedOpenAi, input, tools });
-  const image = { model: "gpt-image-2", stylePrompt: "", imagePrompts: ["A blue square"] } as const;
-  void generateImages({ ...image, provider: "openai" });
-  void generateImages({ ...image, provider: "openai", access: "subscription" });
+  const image = { stylePrompt: "", imagePrompts: ["A blue square"] } as const;
+  void generateImages({ ...image, provider: "openai", model: "gpt-image-2.6-sunburst" });
+  void generateImages({ ...image, model: "openai:api:gpt-image-2.6-flare" });
+  void generateImages({
+    ...image,
+    provider: "openai",
+    access: "subscription",
+    model: "gpt-image-2",
+  });
   void generateImages({ ...image, model: "openai:subscription:gpt-image-2" });
-  const invalidImageProvider = { ...image, provider: "vercel" } as const;
+  // @ts-expect-error GPT-Image-2 is subscription-only.
+  void generateImages({ ...image, model: "openai:api:gpt-image-2" });
+  // @ts-expect-error GPT-Image-2.6 IDs belong to the public API route.
+  void generateImages({ ...image, model: "openai:subscription:gpt-image-2.6-sunburst" });
+  const invalidImageProvider = {
+    ...image,
+    provider: "vercel",
+    model: "gpt-image-2.6-flare",
+  } as const;
   // @ts-expect-error Image generation does not accept unsupported providers.
   void generateImages(invalidImageProvider);
   const invalidImageModel = { ...image, provider: "openai", model: "publisher/model" } as const;
@@ -201,7 +215,7 @@ function _checkPublicRequestTypes(): void {
     ...image,
     provider: "google",
     access: "subscription",
-    model: "gemini-3-pro-image-preview",
+    model: "gemini-3-pro-image",
   } as const;
   // @ts-expect-error Google images do not support subscription access.
   void generateImages(invalidImageAccess);
@@ -293,14 +307,14 @@ describe("model references", () => {
     { provider: "google", model: "gemini-4-argon", speed: "fast" },
     { provider: "fireworks", model: "glm-5.3", speed: "fast" },
     { provider: "xai", model: "grok-4.7", speed: "fast" },
-    { provider: "openai", model: "gpt-image-2", speed: "standard" },
+    { provider: "openai", model: "gpt-image-2.6-sunburst", speed: "standard" },
     { provider: "vercel", model: "publisher/model", speed: "fast" },
     { provider: "vercel", model: "glm-5.3", speed: "fast" },
     { provider: "vercel", model: "anthropic/claude-sonnet-5-5", speed: "fast" },
     { provider: "vercel", model: "openai/gpt-6.1-terra", speed: "fast" },
     { provider: "vercel", model: "openai/gpt-6.1-sol", speed: "ultrafast" },
     { provider: "vercel", model: "openai/gpt-image-2", speed: "standard" },
-    { provider: "vercel", model: "google/gemini-3-pro-image-preview", speed: "standard" },
+    { provider: "vercel", model: "google/gemini-3-pro-image", speed: "standard" },
   ])("rejects unsupported serving speeds before transport: %j", (selection) => {
     expect(() => resolveModelRef(selection as never)).toThrow("speed");
   });
@@ -334,7 +348,9 @@ describe("model references", () => {
     expect(getSupportedModelSpeeds({ provider: "vercel", model: "openai/gpt-image-2" })).toEqual(
       [],
     );
-    expect(getSupportedModelSpeeds({ provider: "openai", model: "gpt-image-2" })).toEqual([]);
+    expect(getSupportedModelSpeeds({ provider: "openai", model: "gpt-image-2.6-flare" })).toEqual(
+      [],
+    );
     expect(
       resolveModelRef({ provider: "anthropic", model: "claude-opus-5-5", speed: "fast" }),
     ).toMatchObject({ speed: "fast" });

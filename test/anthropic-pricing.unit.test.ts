@@ -12,6 +12,7 @@ describe("Anthropic model allowlist", () => {
       "claude-sonnet-5-5",
       "claude-opus-5-5",
       "claude-fable-5-1",
+      "claude-fable-5-2",
     ]);
     for (const modelId of ANTHROPIC_MODEL_IDS) {
       expect(isAnthropicModelId(modelId)).toBe(true);
@@ -20,6 +21,7 @@ describe("Anthropic model allowlist", () => {
     }
     expect(isAnthropicModelId("claude-sonnet-4-5")).toBe(false);
     expect(isAnthropicModelId("claude-sonnet-5-5-latest")).toBe(false);
+    expect(isAnthropicModelId("claude-mythos-5-2")).toBe(false);
     expect(isAnthropicModelId("toString")).toBe(false);
   });
 });
@@ -40,6 +42,7 @@ describe("Anthropic standard global pricing", () => {
     ["claude-sonnet-5-5", 2, 10, 0.1, 2.5, 4],
     ["claude-opus-5-5", 4, 20, 0.2, 5, 8],
     ["claude-fable-5-1", 10, 50, 0.25, 12.5, 20],
+    ["claude-fable-5-2", 8, 40, 0.2, 10, 16],
   ] as const)("%s uses the official per-token input/output/cache rates", (modelId, input, output, read, write5m, write1h) => {
     expect(getAnthropicPricing(modelId)).toEqual({
       inputRate: input / 1_000_000,
@@ -71,12 +74,26 @@ describe("Anthropic standard global pricing", () => {
   });
 });
 
+describe("Anthropic fast pricing", () => {
+  it("prices Fable 5.2 fast mode, including prompt caching", () => {
+    expect(getAnthropicPricing("claude-fable-5-2", 0, "fast")).toEqual({
+      inputRate: 16 / 1_000_000,
+      outputRate: 80 / 1_000_000,
+      cachedRate: 0.4 / 1_000_000,
+      cacheWrite5mRate: 20 / 1_000_000,
+      cacheWrite1hRate: 32 / 1_000_000,
+    });
+    expect(getAnthropicPricing("claude-fable-5-1", 0, "fast")).toBeUndefined();
+  });
+});
+
 describe("Anthropic cost accounting", () => {
   it.each([
     ["claude-haiku-5-5", 0.1, 0.5],
     ["claude-sonnet-5-5", 2, 10],
     ["claude-opus-5-5", 4, 20],
     ["claude-fable-5-1", 10, 50],
+    ["claude-fable-5-2", 8, 40],
   ] as const)("prices %s input and output", (modelId, input, output) => {
     expect(
       estimateCallCostUsd({

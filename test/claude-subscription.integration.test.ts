@@ -42,23 +42,31 @@ const models = requestedModels as readonly {
 }[];
 if (enabled) assertIntegrationCredentialsForModels(models);
 
-// Independent API-equivalent price fixtures, USD per million tokens, October 22, 2026.
+// Independent API-equivalent price fixtures, USD per million tokens, November 24, 2026.
 // These are estimates for comparison, not an additional charge for subscription calls.
+function ratesFor(model: AnthropicModelId, promptTokens: number) {
+  switch (model) {
+    case "claude-haiku-5-5":
+      return promptTokens <= 100_000
+        ? { input: 0.1, output: 0.5, cached: 0.01, write5m: 0.125, write1h: 0.2 }
+        : { input: 0.5, output: 2.5, cached: 0.05, write5m: 0.625, write1h: 1 };
+    case "claude-sonnet-5-5":
+      return { input: 2, output: 10, cached: 0.1, write5m: 2.5, write1h: 4 };
+    case "claude-opus-5-5":
+      return { input: 4, output: 20, cached: 0.2, write5m: 5, write1h: 8 };
+    case "claude-fable-5-1":
+      return { input: 10, output: 50, cached: 0.25, write5m: 12.5, write1h: 20 };
+    case "claude-fable-5-2":
+      return { input: 8, output: 40, cached: 0.2, write5m: 10, write1h: 16 };
+  }
+}
+
 function expectedCostUsd(model: AnthropicModelId, usage: LlmUsageTokens): number {
   const prompt = usage.promptTokens ?? 0;
   const cached = usage.cachedTokens ?? 0;
   const writes = usage.cacheWriteTokens ?? 0;
   const writes1h = usage.anthropicCacheCreation1hInputTokens ?? 0;
-  const rates =
-    model === "claude-haiku-5-5"
-      ? prompt <= 100_000
-        ? { input: 0.1, output: 0.5, cached: 0.01, write5m: 0.125, write1h: 0.2 }
-        : { input: 0.5, output: 2.5, cached: 0.05, write5m: 0.625, write1h: 1 }
-      : model === "claude-sonnet-5-5"
-        ? { input: 2, output: 10, cached: 0.1, write5m: 2.5, write1h: 4 }
-        : model === "claude-opus-5-5"
-          ? { input: 4, output: 20, cached: 0.2, write5m: 5, write1h: 8 }
-          : { input: 10, output: 50, cached: 0.25, write5m: 12.5, write1h: 20 };
+  const rates = ratesFor(model, prompt);
   return (
     ((prompt - cached - writes) * rates.input +
       cached * rates.cached +

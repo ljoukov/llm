@@ -5,6 +5,7 @@ import { loadLocalEnv } from "../utils/env.js";
 import { getRuntimeSingleton } from "../utils/runtimeSingleton.js";
 import { createRetryingFetch } from "../utils/retryFetch.js";
 import { getChatGptAuthProfile } from "./chatgpt-auth.js";
+import type { ChatGptImageModelId } from "./models.js";
 import {
   OPENAI_BETA_RESPONSES_WEBSOCKETS_V2,
   createAdaptiveResponsesStream,
@@ -173,7 +174,7 @@ export type ChatGptCodexStreamEvent = {
 export type ChatGptCodexImageRequest = {
   readonly prompt: string;
   readonly background?: "opaque" | "auto";
-  readonly model: "gpt-image-2";
+  readonly model: ChatGptImageModelId;
   readonly n?: number;
   readonly quality?: "low" | "medium" | "high" | "auto";
   readonly size?: string;

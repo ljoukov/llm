@@ -27,6 +27,7 @@ const newModels = [
   "claude-sonnet-5-5",
   "claude-opus-5-5",
   "claude-fable-5-1",
+  "claude-fable-5-2",
 ] as const satisfies readonly LlmTextModelId[];
 type NewModel = (typeof newModels)[number];
 
@@ -82,6 +83,8 @@ function ratesFor(model: NewModel, promptTokens: number) {
       return { input: 4, output: 20, cached: 0.2, write5m: 5, write1h: 8 };
     case "claude-fable-5-1":
       return { input: 10, output: 50, cached: 0.25, write5m: 12.5, write1h: 20 };
+    case "claude-fable-5-2":
+      return { input: 8, output: 40, cached: 0.2, write5m: 10, write1h: 16 };
   }
 }
 

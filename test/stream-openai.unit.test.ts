@@ -241,7 +241,7 @@ describe("streamText (OpenAI)", () => {
     expect(capturedRequest).toBeNull();
   });
 
-  it("maps the hosted image-generation tool and returns its image inline", async () => {
+  it("defaults the hosted image-generation tool to Sunburst and returns its image inline", async () => {
     const imageData = Buffer.from("hosted image bytes").toString("base64");
     emitDefaultStreamDeltas = false;
     finalResponseOutput = [
@@ -260,9 +260,8 @@ describe("streamText (OpenAI)", () => {
       tools: [
         {
           type: "image-generation",
-          model: "gpt-image-2",
           imageSize: "landscape",
-          imageQuality: "high",
+          imageQuality: "xhigh",
           outputFormat: "webp",
           background: "opaque",
         },
@@ -272,9 +271,9 @@ describe("streamText (OpenAI)", () => {
     expect(capturedRequest?.tools).toEqual([
       {
         type: "image_generation",
-        model: "gpt-image-2",
+        model: "gpt-image-2.6-sunburst",
         size: "1536x1024",
-        quality: "high",
+        quality: "xhigh",
         output_format: "webp",
         background: "opaque",
       },
@@ -284,7 +283,7 @@ describe("streamText (OpenAI)", () => {
       role: "assistant",
       parts: [{ type: "inlineData", data: imageData, mimeType: "image/webp" }],
     });
-    expect(result.costUsd).toBeGreaterThanOrEqual(0.165);
+    expect(result.costUsd).toBeNull();
   });
 
   it("rejects hosted image compression unless the output is JPEG or WebP", async () => {
@@ -297,13 +296,35 @@ describe("streamText (OpenAI)", () => {
         tools: [
           {
             type: "image-generation",
-            model: "gpt-image-2",
+            model: "gpt-image-2.6-flare",
             outputFormat: "png",
             outputCompression: 80,
           },
         ],
       }),
     ).rejects.toThrow("outputCompression requires outputFormat to be jpeg or webp");
+  });
+
+  it("rejects the subscription-only image ID in a hosted image tool", async () => {
+    const { generateText } = await import("../src/llm.js");
+
+    await expect(
+      generateText({
+        model: "gpt-6-luna",
+        input: "Generate an image",
+        tools: [{ type: "image-generation", model: "gpt-image-2" } as never],
+      }),
+    ).rejects.toThrow("Unsupported hosted OpenAI image model: gpt-image-2");
+    expect(capturedRequest).toBeNull();
+  });
+
+  it("rejects API image models as the text model before transport", async () => {
+    const { generateText } = await import("../src/llm.js");
+
+    await expect(
+      generateText({ model: "gpt-image-2.6-sunburst", input: "Generate an image" } as never),
+    ).rejects.toThrow("gpt-image-2.6-sunburst is an image generation model; use generateImages()");
+    expect(capturedRequest).toBeNull();
   });
 
   it("prices explicit fast speed when OpenAI returns a concrete model version", async () => {

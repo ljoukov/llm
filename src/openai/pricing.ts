@@ -24,14 +24,16 @@ export type OpenAiImagePricing = {
   readonly inputTextRate: number;
   readonly inputImageRate: number;
   readonly outputImageRate: number;
-  readonly defaultQuality: Exclude<OpenAiGptImage2Quality, "auto">;
-  readonly defaultResolution: OpenAiImagePriceResolution;
-  readonly imagePrices: Readonly<
-    Record<
-      Exclude<OpenAiGptImage2Quality, "auto">,
-      Readonly<Record<OpenAiImagePriceResolution, number>>
-    >
-  >;
+  readonly fallback?: {
+    readonly defaultQuality: Exclude<OpenAiGptImage2Quality, "auto">;
+    readonly defaultResolution: OpenAiImagePriceResolution;
+    readonly imagePrices: Readonly<
+      Record<
+        Exclude<OpenAiGptImage2Quality, "auto">,
+        Readonly<Record<OpenAiImagePriceResolution, number>>
+      >
+    >;
+  };
 };
 
 // Current model rates: https://developers.openai.com/api/docs/pricing
@@ -112,27 +114,34 @@ const TEXT_PRICING: Readonly<Record<string, OpenAiPricing>> = {
 
 const GPT_6_2_ULTRAFAST_PROMO_END = Date.parse("2027-03-01T00:00:00-08:00");
 
-const OPENAI_GPT_IMAGE_2_PRICING: OpenAiImagePricing = {
+// https://developers.openai.com/api/docs/pricing#image-generation
+const OPENAI_GPT_IMAGE_2_6_PRICING: OpenAiImagePricing = {
   inputTextRate: 5 / 1_000_000,
   inputImageRate: 8 / 1_000_000,
   outputImageRate: 30 / 1_000_000,
-  defaultQuality: "medium",
-  defaultResolution: "1024x1024",
-  imagePrices: {
-    low: {
-      "1024x1024": 0.006,
-      "1024x1536": 0.005,
-      "1536x1024": 0.005,
-    },
-    medium: {
-      "1024x1024": 0.053,
-      "1024x1536": 0.041,
-      "1536x1024": 0.041,
-    },
-    high: {
-      "1024x1024": 0.211,
-      "1024x1536": 0.165,
-      "1536x1024": 0.165,
+};
+
+const OPENAI_GPT_IMAGE_2_PRICING: OpenAiImagePricing = {
+  ...OPENAI_GPT_IMAGE_2_6_PRICING,
+  fallback: {
+    defaultQuality: "medium",
+    defaultResolution: "1024x1024",
+    imagePrices: {
+      low: {
+        "1024x1024": 0.006,
+        "1024x1536": 0.005,
+        "1536x1024": 0.005,
+      },
+      medium: {
+        "1024x1024": 0.053,
+        "1024x1536": 0.041,
+        "1536x1024": 0.041,
+      },
+      high: {
+        "1024x1024": 0.211,
+        "1024x1536": 0.165,
+        "1536x1024": 0.165,
+      },
     },
   },
 };
@@ -170,7 +179,7 @@ export function getOpenAiPricing(
 }
 
 export function getOpenAiImagePricing(modelId: string): OpenAiImagePricing | undefined {
-  return isOpenAiImageModelId(modelId) || isChatGptImageModelId(modelId)
-    ? OPENAI_GPT_IMAGE_2_PRICING
-    : undefined;
+  if (isOpenAiImageModelId(modelId)) return OPENAI_GPT_IMAGE_2_6_PRICING;
+  if (isChatGptImageModelId(modelId)) return OPENAI_GPT_IMAGE_2_PRICING;
+  return undefined;
 }

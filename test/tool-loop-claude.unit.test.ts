@@ -101,6 +101,7 @@ describe("Claude subscription tool loops", () => {
     "claude-sonnet-5-5",
     "claude-opus-5-5",
     "claude-fable-5-1",
+    "claude-fable-5-2",
   ] as const)("executes %s tools with public events and per-turn usage", async (model) => {
     const { runToolLoop, tool } = await import("../src/llm.js");
     const events: any[] = [];
