@@ -280,6 +280,19 @@ export {
   refreshChatGptOauthToken,
 } from "./openai/chatgpt-auth.js";
 export type { ChatGptAuthProfile } from "./openai/chatgpt-auth.js";
+export {
+  ChatGptTranscriptionError,
+  transcribeChatGptAudio,
+  type ChatGptTranscriptionErrorCode,
+  type ChatGptTranscriptionRequest,
+  type ChatGptTranscriptionResult,
+} from "./openai/chatgpt-audio.js";
+export {
+  isChatGptDictationSampleRate,
+  startChatGptDictation,
+  type ChatGptDictationOptions,
+  type ChatGptDictationSession,
+} from "./openai/chatgpt-dictation.js";
 
 export {
   EXPERIMENTAL_CHATGPT_MODEL_PREFIX,

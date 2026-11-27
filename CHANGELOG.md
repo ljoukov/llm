@@ -1,5 +1,11 @@
 # Changelog
 
+## 17.1.0 — 2026-11-27
+
+- Add ChatGPT subscription dictation. Use `startChatGptDictation()` for live PCM audio and
+  `transcribeChatGptAudio()` for recorded clips. Both reuse the server's Codex login or
+  subscription broker.
+
 ## 17.0.0 — 2026-11-24
 
 - Replace `openai:api:gpt-image-2` with `openai:api:gpt-image-2.6-sunburst` and

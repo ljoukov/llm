@@ -435,6 +435,28 @@ Keep all credentials in server-side environment variables.
 
 See [service deployment and management](workers/llm-auth/README.md).
 
+#### Dictation with a ChatGPT subscription
+
+Use `transcribeChatGptAudio({ audio, signal })` to turn a recording into `{ text }` with the
+same Codex login or subscription broker. Pass a WAV, MP3, M4A, WebM, or Ogg `Blob` of up to
+12 MiB and an optional `AbortSignal`. The call goes directly to the Codex dictation endpoint.
+Run it on the server to keep subscription credentials out of the browser.
+
+```ts
+import { readFile } from "node:fs/promises";
+import { transcribeChatGptAudio } from "@ljoukov/llm";
+
+const audio = new Blob([await readFile("dictation.webm")], { type: "audio/webm" });
+const { text } = await transcribeChatGptAudio({ audio });
+```
+
+For live dictation, call `startChatGptDictation({ sampleRate, signal, onTranscript })` on the
+server. After `session.ready` resolves, pass mono signed 16-bit little-endian PCM frames to
+`session.appendAudio(frame)`. The callback receives the full interim transcript, which may be
+revised as more audio arrives. Call `session.finish()` after the last frame and await
+`session.result` for the final `{ text }`. Call `session.close()` or abort the signal to cancel.
+The stream connects directly to the ChatGPT dictation service using the same subscription credentials.
+
 ### xAI Grok
 
 - `XAI_API_KEY` for API access
