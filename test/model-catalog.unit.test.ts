@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { listModels } from "../src/model-catalog.js";
+import { parseModelRef } from "../src/model-selection.js";
 import { getVercelModelCatalog } from "../src/vercel/catalog.js";
 import { getVercelPricing } from "../src/vercel/pricing.js";
 import { resolveCallCostUsd } from "../src/utils/cost.js";
@@ -178,6 +179,39 @@ describe("RAM model catalogue", () => {
       });
     }
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("lists the current Claude models on both routes and preserves explicit Fable 5.1 refs", async () => {
+    for (const access of ["api", "subscription"] as const) {
+      const models = await listModels({ provider: "anthropic", access });
+      expect(models.map(({ model }) => model)).toEqual([
+        "claude-haiku-5-5",
+        "claude-sonnet-5-5",
+        "claude-opus-5-5",
+        "claude-fable-5-2",
+      ]);
+      expect(parseModelRef(`anthropic:${access}:claude-fable-5-1`).model).toBe("claude-fable-5-1");
+    }
+  });
+
+  it("selects Google text catalogue entries and pricing for the serving backend", async () => {
+    const catalog = (geminiBackend: "vertex" | "api") =>
+      listModels({ provider: "google", geminiBackend });
+    const vertex = await catalog("vertex");
+    const developer = await catalog("api");
+    expect(vertex.find(({ model }) => model === "gemini-3.5-flash")?.pricing?.outputRate).toBe(
+      9 / 1_000_000,
+    );
+    expect(vertex.map(({ model }) => model)).toContain("gemini-3.7-flash");
+    expect(vertex.map(({ model }) => model)).not.toContain("gemini-3.6-flash");
+    expect(vertex.map(({ model }) => model)).not.toContain("gemini-flash-latest");
+    expect(developer.map(({ model }) => model)).toContain("gemini-3.6-flash");
+    expect(developer.map(({ model }) => model)).toContain("gemini-flash-latest");
+    expect(developer.map(({ model }) => model)).not.toContain("gemini-3.7-flash");
+    for (const model of ["gemini-4-argon", "gemini-3-flash-preview", "gemini-2.5-pro"]) {
+      expect([...vertex, ...developer].some((entry) => entry.model === model)).toBe(false);
+      expect(parseModelRef(`google:api:${model}`).model).toBe(model);
+    }
   });
 
   it("lists current Gemini image IDs for new requests", async () => {

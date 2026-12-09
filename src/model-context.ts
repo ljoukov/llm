@@ -113,7 +113,9 @@ const OPENAI_API_MAX_OUTPUT_TOKENS = 128_000;
 // documentation only when a successful metadata request has no limits. Moving
 // aliases deliberately have no static value. Gemini 4 limits are for one streamed segment.
 // https://aistudio.google.com/docs/models/gemini-3.8-flash
+// https://docs.cloud.google.com/gemini/platform/models/gemini/3-7-flash
 // https://aistudio.google.com/docs/models/gemini-3.6-flash
+// https://docs.cloud.google.com/gemini/platform/models/gemini/3-5-flash
 // https://aistudio.google.com/docs/models/gemini-3.5-flash-lite
 // https://aistudio.google.com/docs/models/gemini-3.1-pro-preview
 // https://aistudio.google.com/docs/models/gemini-3.1-flash-lite
@@ -128,7 +130,9 @@ const GEMINI_CATALOG_LIMITS: Readonly<
   "gemini-4-hydrogen": { limitType: "context", maxOutputTokens: 65_536 },
   "gemini-4-carbon": { limitType: "context", maxOutputTokens: 65_536 },
   "gemini-3.8-flash": { limitType: "input", maxOutputTokens: 65_536 },
+  "gemini-3.7-flash": { limitType: "context", maxOutputTokens: 65_536 },
   "gemini-3.6-flash": { limitType: "input", maxOutputTokens: 65_536 },
+  "gemini-3.5-flash": { limitType: "context", maxOutputTokens: 65_536 },
   "gemini-3.5-flash-lite": { limitType: "input", maxOutputTokens: 65_536 },
   "gemini-3.1-pro-preview": { limitType: "input", maxOutputTokens: 65_536 },
   "gemini-3.1-flash-lite": { limitType: "input", maxOutputTokens: 65_536 },

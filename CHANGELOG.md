@@ -1,5 +1,13 @@
 # Changelog
 
+## 17.2.0 — 2026-12-09
+
+- Offer Claude Fable 5.2 for new selections on the Anthropic API and Claude Code routes. Explicit
+  Fable 5.1 model references still work.
+- Add Gemini 3.7 Flash and 3.5 Flash for Vertex AI. Pass `geminiBackend: "vertex"` to `listModels()`
+  for the Vertex text catalogue and pricing. The default lists the Gemini Developer API text models.
+  Existing Gemini 4 Argon, Gemini 3 Flash Preview, and Gemini 2.5 Pro references still validate.
+
 ## 17.1.0 — 2026-11-27
 
 - Add ChatGPT subscription dictation. Use `startChatGptDictation()` for live PCM audio and

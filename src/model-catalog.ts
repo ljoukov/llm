@@ -8,7 +8,11 @@ import {
 } from "./decisions/models.js";
 import { FIREWORKS_MODEL_IDS } from "./fireworks/models.js";
 import { getFireworksPricing } from "./fireworks/pricing.js";
-import { GEMINI_CURRENT_IMAGE_MODEL_IDS, GEMINI_TEXT_MODEL_IDS } from "./google/client.js";
+import {
+  GEMINI_CURRENT_IMAGE_MODEL_IDS,
+  type GeminiBackend,
+  listGeminiTextModelIds,
+} from "./google/client.js";
 import { getGeminiProPricing } from "./google/pricing.js";
 import type { ModelReasoningOption } from "./model-reasoning.js";
 import {
@@ -59,6 +63,8 @@ export type LlmModelInfo = {
 export type ListModelsOptions = {
   readonly provider: LlmProvider;
   readonly access?: LlmAccess;
+  /** Google text catalogue and pricing backend. Defaults to the Gemini Developer API. */
+  readonly geminiBackend?: GeminiBackend;
   /** Return models supported by decide() on the selected route. */
   readonly capability?: "decisions";
   /** Bypass the Vercel RAM cache; concurrent refreshes still share one request. */
@@ -164,7 +170,8 @@ async function listProviderModels(options: ListModelsOptions): Promise<readonly 
     ];
   }
   if (provider === "anthropic") {
-    return ANTHROPIC_MODEL_IDS.map((model) => {
+    // Fable 5.1 remains callable by ID for existing selections.
+    return ANTHROPIC_MODEL_IDS.filter((model) => model !== "claude-fable-5-1").map((model) => {
       const pricing = getAnthropicPricing(model);
       const supportedSpeeds = getSupportedModelSpeeds({ provider, access, model });
       return {
@@ -238,9 +245,10 @@ async function listProviderModels(options: ListModelsOptions): Promise<readonly 
     }));
   }
   if (provider === "google") {
+    const backend = options.geminiBackend ?? "api";
     return [
-      ...GEMINI_TEXT_MODEL_IDS.map((model) => {
-        const pricing = getGeminiProPricing(model);
+      ...listGeminiTextModelIds(backend).map((model) => {
+        const pricing = getGeminiProPricing(model, backend);
         return {
           provider,
           access,

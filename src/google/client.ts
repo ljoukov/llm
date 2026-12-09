@@ -4,21 +4,39 @@ import { loadLocalEnv } from "../utils/env.js";
 import { getRuntimeSingleton } from "../utils/runtimeSingleton.js";
 import { getGoogleAuthOptions, getGoogleServiceAccount } from "./auth.js";
 
-export const GEMINI_TEXT_MODEL_IDS = [
-  "gemini-4-argon",
+const GEMINI_CURRENT_TEXT_MODEL_IDS = [
+  "gemini-4-carbon",
   "gemini-4-neon",
   "gemini-4-hydrogen",
-  "gemini-4-carbon",
   "gemini-3.8-flash",
-  "gemini-3.6-flash",
   "gemini-3.5-flash-lite",
   "gemini-3.1-pro-preview",
   "gemini-3.1-flash-lite",
-  "gemini-3-flash-preview",
-  "gemini-2.5-pro",
+] as const;
+
+const GEMINI_DEVELOPER_TEXT_MODEL_IDS = [
+  "gemini-3.6-flash",
   "gemini-flash-latest",
   "gemini-flash-lite-latest",
 ] as const;
+
+const GEMINI_VERTEX_TEXT_MODEL_IDS = ["gemini-3.7-flash", "gemini-3.5-flash"] as const;
+
+export const GEMINI_TEXT_MODEL_IDS = [
+  ...GEMINI_CURRENT_TEXT_MODEL_IDS,
+  ...GEMINI_DEVELOPER_TEXT_MODEL_IDS,
+  ...GEMINI_VERTEX_TEXT_MODEL_IDS,
+  // Existing selections still validate even when a newer model is recommended.
+  "gemini-4-argon",
+  "gemini-3-flash-preview",
+  "gemini-2.5-pro",
+] as const;
+
+export function listGeminiTextModelIds(backend: GeminiBackend): readonly GeminiTextModelId[] {
+  const backendIds =
+    backend === "vertex" ? GEMINI_VERTEX_TEXT_MODEL_IDS : GEMINI_DEVELOPER_TEXT_MODEL_IDS;
+  return [...GEMINI_CURRENT_TEXT_MODEL_IDS, ...backendIds];
+}
 
 export const GEMINI_CURRENT_IMAGE_MODEL_IDS = [
   "gemini-nano-banana-2.1",
